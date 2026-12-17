@@ -61,6 +61,8 @@ class ExploreRenderTest {
             view.draw(android.graphics.Canvas(bitmap));file.outputStream().use {bitmap.compress(Bitmap.CompressFormat.PNG,100,it)};bitmap.recycle()
         }
     }
+    @Test fun together()=render("together")
+    @Test fun togetherEmpty()=render("together-empty",dark=true,fontScale=1.6f,small=true)
     @Test fun visitor()=render("visitor")
     @Test fun visitorWithOneMoment()=render("visitor-single")
     @Test fun discoverWithOneMoment()=render("global-single")
@@ -68,22 +70,21 @@ class ExploreRenderTest {
     @Test fun momentsRootUsesThreeSectionsAndHidesBarWhileSearching() {
         render("global")
         compose.mainClock.autoAdvance=true
-        compose.onNodeWithText("Moments").assertIsSelected()
-        compose.onNodeWithContentDescription("Chat, 3 unread messages").assertHasClickAction()
+        compose.onNode(hasText("Moments") and isSelected()).assertIsDisplayed()
+        compose.onNodeWithText("Discover").performClick()
         compose.onNodeWithText("You two").performClick()
+        compose.onNodeWithContentDescription("Chat, 3 unread messages").assertHasClickAction()
         compose.onNodeWithText("Your shared Moments").assertIsDisplayed()
         compose.onNodeWithText("Discover").performClick()
+        compose.onNodeWithContentDescription("Search couples or interests").performClick()
         compose.onNodeWithText("Hiking").performClick()
         compose.onNodeWithText("1 COUPLE").assertIsDisplayed()
         compose.onNodeWithText("Moments").assertDoesNotExist()
         compose.onNodeWithContentDescription("Clear search").performClick()
         compose.onNodeWithText("LOVE WHAT YOU LOVE").assertIsDisplayed()
         compose.onNodeWithContentDescription("Go back").performClick()
-        compose.onNodeWithText("See all").performClick()
-        compose.onNodeWithText("Public today").assertIsDisplayed()
-        compose.onNodeWithText("Moments").assertIsSelected()
-        compose.onNodeWithContentDescription("Go back").performClick()
-        compose.onNodeWithText("Find couples").assertIsDisplayed()
+        compose.onNodeWithTag("moment-10-101").assertIsDisplayed().assertHasClickAction()
+        compose.onNode(hasText("Moments") and isSelected()).assertIsDisplayed()
     }
     @Test fun global()=render("global")
     @Test fun faves()=render("faves")
@@ -98,18 +99,15 @@ class ExploreRenderTest {
     @Test fun dark()=render("faves-dark",dark=true)
     @Test fun largeText()=render("global-small-large-text",fontScale=1.6f,small=true)
 
-    @Test fun filmstripAnnouncesDistinctMomentsAndCurrentSelection() {
+    @Test fun savedMomentsAreIndividuallyAccessibleWithoutIntermediateSelection() {
         render("faves")
         compose.mainClock.autoAdvance=true
-        compose.onNodeWithTag("explore-filmstrip").performScrollTo()
-        val first="Moment 1 of 3 from Maya & Kiran: City day out"
-        val second="Moment 2 of 3 from Maya & Kiran: Worth the climb"
-        compose.onNodeWithContentDescription(first).assertIsSelected()
-        compose.onNodeWithContentDescription(second).assertIsNotSelected().performClick()
-        compose.onNodeWithContentDescription(second).assertIsSelected()
-        compose.onNodeWithContentDescription(first).assertIsNotSelected()
+        compose.onNodeWithContentDescription("Moment 1 of 3 from Maya & Kiran: City day out").assertHasClickAction()
+        compose.onNodeWithTag("explore-list").performScrollToNode(hasTestTag("moment-10-102"))
+        compose.onNodeWithContentDescription("Moment 2 of 3 from Maya & Kiran: Worth the climb").assertHasClickAction()
+        compose.onNodeWithTag("explore-list").performScrollToNode(hasTestTag("moment-10-103"))
+        compose.onNodeWithContentDescription("Moment 3 of 3 from Maya & Kiran: Morning light").assertHasClickAction()
     }
-
     @Test fun discoveryPhotoPreviewsHaveAccessibleNames() {
         render("global");compose.mainClock.autoAdvance=true
         compose.onNodeWithContentDescription("Moment 1 of 3 from Maya & Kiran: City day out")
@@ -149,9 +147,9 @@ class ExploreRenderTest {
             scope=androidx.compose.runtime.rememberCoroutineScope()
             SriSuTheme {ExploreContent(state,{state=state.copy(section=it)},{},{},{},{},{},{_,_->},{},{},{},{},{null},global,saved)}
         }
-        compose.runOnIdle {scope.launch {global.scrollToItem(6,20)}}
+        compose.onNodeWithTag("pick-3").performClick()
         compose.waitForIdle()
-        val index=global.firstVisibleItemIndex;val offset=global.firstVisibleItemScrollOffset
+        compose.onNodeWithTag("pick-3").assertIsSelected()
         compose.runOnIdle {state=state.copy(active=false,global=state.global.copy(fresh=false))}
         compose.waitForIdle()
         compose.runOnIdle {state=state.copy(active=true,global=state.global.copy(fresh=true),section="faves")}
@@ -161,8 +159,8 @@ class ExploreRenderTest {
         val savedIndex=saved.firstVisibleItemIndex;val savedOffset=saved.firstVisibleItemScrollOffset
         compose.runOnIdle {state=state.copy(section="global")}
         compose.waitForIdle()
-        org.junit.Assert.assertEquals(index,global.firstVisibleItemIndex)
-        org.junit.Assert.assertEquals(offset,global.firstVisibleItemScrollOffset)
+        compose.onNodeWithTag("pick-3").assertIsSelected()
+        compose.onNodeWithTag("moment-3-3").assertIsDisplayed()
         org.junit.Assert.assertEquals(savedIndex,saved.firstVisibleItemIndex)
         org.junit.Assert.assertEquals(savedOffset,saved.firstVisibleItemScrollOffset)
     }

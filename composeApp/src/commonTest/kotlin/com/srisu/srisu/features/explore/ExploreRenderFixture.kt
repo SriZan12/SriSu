@@ -63,7 +63,16 @@ import srisu.composeapp.generated.resources.Res
     Scaffold(bottomBar={AppBottomBar({},null,false)}) {padding->
         Box(Modifier.fillMaxSize().padding(padding)) {
             ExploreContent(state,{state=state.copy(section=it)},{},{},{},{state=state.copy(managing=it)},{},
-                {id,value->state=state.copy(preferences=state.preferences+(id to FaveStatus(value)))},{},{},{},{},{Res.readBytes("drawable/will.jpg")},onBack={},onQuery={state=state.copy(query=it)},onInterest={state=state.copy(interestId=it)},onChat={},onCreate={},onTab={},unreadCount=3,unseen=true,youTwo={ androidx.compose.material3.Text("Your shared Moments") })
+                {id,value->state=state.copy(preferences=state.preferences+(id to FaveStatus(value)))},{},{},{},{},{Res.readBytes("drawable/will.jpg")},onBack={},onQuery={state=state.copy(query=it)},onInterest={state=state.copy(interestId=it)},onChat={},onCreate={},onTab={},unreadCount=3,unseen=true,
+                partnerName="Sam",startOnOurs=name.startsWith("together"),youTwo={
+                    if (!name.startsWith("together")) androidx.compose.material3.Text("Your shared Moments")
+                    else androidx.compose.foundation.layout.Column(Modifier.padding(androidx.compose.foundation.layout.PaddingValues(com.srisu.srisu.theme.SriSuSpacing.gutter))) {
+                        val empty = name.endsWith("empty")
+                        TogetherGallery(MomentFixtures.home.couple!!.members.map { if(empty) it.copy(activeCount=0,unseenCount=0) else it },
+                            1,3,if(empty) listOf(null,null) else listOf(MomentFixtures.mine,MomentFixtures.partner.copy(visibility="public")),
+                            { Res.readBytes("drawable/will.jpg") },{},{},{},{_,_->})
+                    }
+                })
         }
     }
 }

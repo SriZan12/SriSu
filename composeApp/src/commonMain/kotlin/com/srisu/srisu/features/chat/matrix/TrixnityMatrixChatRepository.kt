@@ -637,7 +637,10 @@ class TrixnityMatrixChatRepository(
 
     override suspend fun sendMomentReply(roomId: String, text: String, reference: com.srisu.srisu.features.moments.data.MomentReference): Result<String> = runCatching {
         val (current, active) = richRoom(roomId)
-        require(reference.id > 0 && reference.couple == active.coupleId)
+        // The composer validates public references through the authenticated Moment endpoint.
+        // A private reply can only refer to the current Matrix couple.
+        require(reference.id > 0 && reference.couple > 0 &&
+            (reference.publicShare || reference.couple == active.coupleId))
         require(text.isNotBlank() && text.encodeToByteArray().size <= MATRIX_TEXT_MAX_PLAINTEXT_BYTES)
         ensureRichRoomCurrent(current, active)
         // The optional external URL lives inside the encrypted Matrix event. It contains only IDs.

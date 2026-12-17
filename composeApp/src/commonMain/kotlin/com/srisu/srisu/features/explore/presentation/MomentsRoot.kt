@@ -7,14 +7,16 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.*
+import com.srisu.srisu.core.identity.partnerDisplayName
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.srisu.srisu.core.data.remote.NetworkAPIResult
-import com.srisu.srisu.core.identity.partnerDisplayName
 import com.srisu.srisu.features.chat.matrix.*
 import com.srisu.srisu.features.moments.navigation.*
 import com.srisu.srisu.features.moments.presentation.*
@@ -41,7 +43,16 @@ import srisu.composeapp.generated.resources.*
     val chatUnread = if (couple != null) rememberUnreadCount(member) else null
     val connect = { nav.open(ChatNav.PartnerFlow) }
     val create = { if (couple == null) connect() else nav.open(MomentComposerDestination(couple)) }
+    val partner = connected?.members?.firstOrNull { it.id != state.home?.user?.id }
+    val label = partnerDisplayName(partner?.id ?: member?.members?.firstOrNull { it != member.stamp.accountId },
+        partner?.name?.ifBlank { "your partner" } ?: "your partner", couple)
     ExploreScreen(
+        partnerName = if (couple == null) null else label,
+        onShare = { owner, id ->
+            if (couple == null) connect()
+            else nav.open(ChatNav.CoupleConversation(origin="publicMoment", momentId=id, momentCoupleId=owner))
+        },
+        startOnOurs = couple != null,
         onBack = nav::back,
         onPreferences = { nav.open(ProfileNav.EditProfileDetails) },
         onMoment = { nav.open(MomentViewerDestination(coupleId = it)) },
@@ -53,9 +64,8 @@ import srisu.composeapp.generated.resources.*
         unseen = connected?.members.orEmpty().any { it.unseenCount > 0 },
         onTab = nav::selectBottomDestination,
         youTwo = {
-            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(MaterialTheme.spacing.gutter),
+            Column(Modifier.fillMaxSize().padding(horizontal=12.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text("You two", style = ExploreTokens.editorial())
                 when {
                     couple == null -> {
                         Text("Connect with your partner to share Moments just between you two.")
@@ -65,33 +75,14 @@ import srisu.composeapp.generated.resources.*
                     connected == null && state.loading -> LinearProgressIndicator(Modifier.fillMaxWidth())
                     connected == null -> MomentError("Refresh to see your Moments.", home::refresh)
                     else -> {
-                        connected.members.sortedBy { it.id != state.home?.user?.id }.forEach { person ->
-                            val own = person.id == state.home?.user?.id
-                            val label = if (own) "You" else partnerDisplayName(person.id, person.name.ifBlank { "Your partner" }, couple)
-                            val hasMoments = person.activeCount > 0
-                            Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large)
-                                .background(ExploreTokens.paper(MaterialTheme.colorScheme))
-                                .clickable(enabled = hasMoments || own, role = Role.Button) {
-                                    if (hasMoments) nav.open(MomentViewerDestination(coupleId = couple, creatorId = person.id))
-                                    else create()
-                                }.padding(14.dp), verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                GuardedMomentImage(person.photoUrl, home::image, null, Modifier.size(56.dp)
-                                    .border(2.dp, if (person.unseenCount > 0) HomeSpace.orange else HomeSpace.line, CircleShape)
-                                    .padding(4.dp).clip(CircleShape), avatar = true)
-                                Column(Modifier.weight(1f)) {
-                                    Text(label, style = MaterialTheme.typography.titleMedium)
-                                    Text(when {
-                                        person.unseenCount > 0 -> "${person.unseenCount} new"
-                                        hasMoments -> "View Moments"
-                                        own -> "Add a Moment"
-                                        else -> "No Moments yet"
-                                    }, style = MaterialTheme.typography.bodySmall, color = HomeSpace.muted)
-                                }
-                            }
-                        }
-                        Text("Moments disappear after 24 hours.", style = MaterialTheme.typography.bodySmall)
-                        TextButton(onClick = { nav.open(CoupleProfileDestination()) }) { Text("Our profile") }
+                        TogetherMoments(connected, state.home!!.user.id, home, create,
+                            onReply = { id ->
+                                nav.open(ChatNav.CoupleConversation(origin="moment", momentId=id, momentCoupleId=couple))
+                            },
+                            onChat = { nav.openMomentsChat(true) },
+                            onOpen = { creator, id ->
+                                nav.open(MomentViewerDestination(momentId=id, coupleId=couple, creatorId=creator))
+                            })
                     }
                 }
             }
@@ -151,31 +142,39 @@ import srisu.composeapp.generated.resources.*
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable internal fun MomentsHeader(selected: String, unreadCount: Int?, unseen: Boolean,
     onCreate: () -> Unit, onChat: () -> Unit, onSelect: (String) -> Unit) {
-    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)) {
-        val narrow = maxWidth < 108.dp + 260.dp * LocalDensity.current.fontScale
-        val tabs: @Composable () -> Unit = {
-            Surface(shape = if (narrow) MaterialTheme.shapes.large else MaterialTheme.shapes.pill, color = ExploreTokens.paper(MaterialTheme.colorScheme), shadowElevation = 1.dp) {
-                FlowRow(Modifier.padding(horizontal = 3.dp), horizontalArrangement = Arrangement.Center) {
-                    ExploreTab("You two", selected == "ours", { onSelect("ours") }, dot = unseen)
-                    ExploreTab("Faves", selected == "faves", { onSelect("faves") })
-                    ExploreTab("Discover", selected == "global", { onSelect("global") })
-                }
-            }
-        }
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onCreate) {
-                    Surface(shape = CircleShape, color = ExploreTokens.paper(MaterialTheme.colorScheme), shadowElevation = 1.dp) {
-                        Icon(painterResource(Res.drawable.discover_plus), "New Moment", Modifier.padding(12.dp).size(20.dp))
+    val colors = MaterialTheme.colorScheme
+    val short = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() < 420.dp }
+    val tabs: @Composable (Modifier) -> Unit = { modifier ->
+        Row(modifier.selectableGroup(), verticalAlignment=Alignment.CenterVertically) {
+            listOf("ours" to "You two", "faves" to "Faves", "global" to "Discover").forEach { (id, label) ->
+                val current = selected == id
+                Box(Modifier.weight(1f).heightIn(min=48.dp)
+                    .selectable(current, role=Role.Tab) { onSelect(id) }, contentAlignment=Alignment.Center) {
+                    Row(Modifier.padding(vertical=10.dp), verticalAlignment=Alignment.CenterVertically) {
+                        Text(label, style=ExploreTokens.topicStyle, fontWeight=if(current) FontWeight.Bold else FontWeight.Medium,
+                            color=if(current) colors.onSurface else colors.onSurfaceVariant)
+                        if (id == "ours" && unseen) Box(Modifier.padding(start=4.dp).size(6.dp)
+                            .background(HomeSpace.orange,CircleShape).semantics {contentDescription="New Moments"})
                     }
+                    if (current) Box(Modifier.align(Alignment.BottomCenter).width(32.dp).height(3.dp)
+                        .background(colors.onSurface, MaterialTheme.shapes.pill))
                 }
-                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { if (!narrow) tabs() }
-                MomentsChatButton(unreadCount, onChat)
             }
-            if (narrow) tabs()
         }
+    }
+    Column(Modifier.padding(horizontal=10.dp)) {
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+            if (short && selected != "ours") tabs(Modifier.weight(1f))
+            else Text("Moments", Modifier.weight(1f).padding(start=10.dp).semantics {heading()},
+                style=MaterialTheme.typography.headlineSmall, fontWeight=FontWeight.Bold)
+            IconButton(onClick=onCreate) {
+                Icon(painterResource(Res.drawable.discover_plus), "New Moment", Modifier.size(21.dp))
+            }
+            MomentsChatButton(unreadCount, onChat)
+        }
+        if (!short && selected != "ours") tabs(Modifier.fillMaxWidth())
+        if (selected != "ours") HorizontalDivider(color=colors.outlineVariant.copy(alpha=.5f))
     }
 }

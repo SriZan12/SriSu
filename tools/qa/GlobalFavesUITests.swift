@@ -101,7 +101,7 @@ final class GlobalFavesUITests: XCTestCase {
 
     func testSearchTypingClearSubmitAndBack() {
         launch()
-        let entry = element("Names, or what they love")
+        let entry = element("Search couples or interests")
         XCTAssertTrue(entry.waitForExistence(timeout: 30)); entry.tap()
         inspectInput("search-input-tree")
         let field = editor()
@@ -167,7 +167,7 @@ final class GlobalFavesUITests: XCTestCase {
     func testLandscapeSearchAndKeyboardBack() {
         launch(["-qa-dark"])
         XCUIDevice.shared.orientation = .landscapeLeft
-        let entry = element("Names, or what they love")
+        let entry = element("Search couples or interests")
         XCTAssertTrue(entry.waitForExistence(timeout: 30)); reachable(entry); entry.tap()
         inspectInput("landscape-input-tree")
         let field = editor()

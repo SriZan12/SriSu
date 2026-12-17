@@ -979,8 +979,7 @@ the existing visitor Couple Profile, and Back returns through the navigation sta
 Public visitors use private appreciation notes; no action opens another couple’s
 private Matrix conversation. The approved partner chat and upload flows are retained.
 At large text sizes the two appreciation actions wrap instead of competing for
-one row. Filmstrip and discovery previews expose distinct numbered, captioned
-accessibility labels; the filmstrip also exposes its selected state.
+one row. Gallery and journal previews expose numbered, captioned accessibility labels.
 
 Appreciation-list requests are cancelled on dismissal, refresh, navigation and
 session changes. Late replies cannot reopen a closed sheet. A failed continuation
@@ -992,7 +991,7 @@ one note is not treated as proof that its whole Moment has expired.
 
 - Discover uses the existing local-first Global recommendation feed. Broader
   discovery remains an explicit existing scope; it is not GPS proximity or a
-  complete worldwide directory. “Public today” presents currently active public
+  complete worldwide directory. The gallery presents currently active public
   Moments from that feed, whose lifetime is 24 hours from publication rather than
   a separate calendar-day endpoint.
 - Search and interest chips are server filters, not filtering of a loaded page.
@@ -1048,8 +1047,8 @@ erasure from another device after revocation.
 
 ## Moments root and Discover
 
-The December 17 update follows [Discover 311:8956](https://www.figma.com/design/LztysD1YvINX7RwZpnhhTt/Srisu?node-id=311-8956).
-Frontend baseline `55b28e7` uses the existing feature backend contract at `489d748`.
+The December 17 checkpoint followed [Discover 311:8956](https://www.figma.com/design/LztysD1YvINX7RwZpnhhTt/Srisu?node-id=311-8956).
+Frontend checkpoint `ea7dc9a` uses the existing feature backend contract at `489d748`.
 The older backend checkout at `d3a7cc0` lacks the paired Global/Faves additions.
 No API changes or new migrations are part of this update.
 
@@ -1059,16 +1058,40 @@ No API changes or new migrations are part of this update.
   Exclude edits, reactions, tombstones and outbox items. Show 99+ for 100 or more.
   Suppress the number if the timeline is incomplete or the room is unverified.
   Unlinked accounts enter partner linking for Chat or creation.
-- Moments opens Discover (311:9254). You two shows the authenticated couple’s
-  active Moments. Plus opens the existing composer. Faves keeps the private
-  library, followers and independent opt-in follow behavior.
+- The three approved studies supersede the tab layout in 311:9254. Linked
+  members start on You two with direct Faves and Discover links. Unlinked
+  viewers start in Discover and can connect from the partner action.
+- Two sides stacks the two creator sequences behind a draggable curved divider.
+  Tap the heart to resize without dragging. Each cover uses the first unseen
+  Moment on that creator’s first page, falling back to its first item. Audience
+  and time apply to that cover. Opening a preview navigates to that exact item.
+  A missing cover falls back to the creator sequence. Empty panels link to
+  chat or creation. Reply opens the couple conversation with the reference.
+- Our 24 hours orders the loaded Faves previews by creation instant, showing
+  local time. The backend pages by couple, so the journal can interleave
+  additional posts as pages arrive. Up to three per couple are available
+  inline. +N opens that couple’s sequence. The private library remains
+  accessible even when there are no active posts. Public following requires
+  a separate opt-in. Previewing a Moment does not record a view.
 - Search (311:9465) and topic results (311:9559) hide the bar. A topic filters by
   catalogue ID. Clearing or editing it releases that filter. Search suggestions
   compare the viewer’s own interests with publicly shared interests. The feed
   does not expose a couple’s anniversary or the author of a print.
-- Public today (311:9609) uses the current feed and its filmstrip. Opening a
-  print hands off the selected IDs to the existing protected viewer. The count
-  describes loaded couples. Back returns to Discover.
+- Discover (311:9609) uses one horizontal pager with a synchronized thumbnail
+  strip. Swipe, tap a thumbnail, open the photo or the +N sequence, or tap the
+  names for the visitor profile. Selection is restored by couple ID while that
+  couple remains available. Explore opens search and the star opens Faves.
+- Show partner opens an editable, unsent draft in the existing encrypted
+  conversation. Public references use srisu://public-moments/{id}/couples/{owner}
+  with no media or caption copied into chat. The private reply format stays
+  unchanged. Clients without the new parser can still read the message body.
+  Sending and resolving recheck the authenticated Moment and its visibility.
+  The viewer still enforces current access. A follow, save or share never
+  grants permission to read withdrawn media.
+- Public photos use the media dimensions, bounded for extreme aspect ratios.
+  The author links to the couple page. Appreciation notes, private Faves and
+  consent-based public follows remain independent. Saving or removing from
+  the feed offers Undo after server confirmation.
 - Their page (311:9147) renders the visitor projection and up to three authorized
   previews. The ambiguous profile photo arrow opens the matching print directly.
   No sample day totals, badges or identities are substituted for omitted data.

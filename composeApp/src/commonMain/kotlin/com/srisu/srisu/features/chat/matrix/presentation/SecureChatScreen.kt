@@ -113,7 +113,7 @@ fun SecureChatScreen(viewModel: SecureChatViewModel, onBack: () -> Unit,
     PrivateChatClipboard {
         SriSuChatTheme(ChatThemePreset.fromId(ui.preferences.chatTheme)) {
             if (draftOffer != null) AlertDialog(onDismissRequest = { viewModel.resolveDraftOffer(null) },
-                title = { Text("Keep your saved draft?") }, text = { Text("Add the new message to your saved draft, or replace the draft and its reply context.") },
+                title = { Text("Keep your saved draft?") }, text = { Text(if(viewModel.offeringPublicMoment) "Adding or replacing will attach the public Moment instead of any previous reply." else "Add the new message to your saved draft, or replace the draft and its reply context.") },
                 confirmButton = { TextButton(onClick = { viewModel.resolveDraftOffer(false) }) { Text("Add to draft") } },
                 dismissButton = { Row {
                     TextButton(onClick = { viewModel.resolveDraftOffer(null) }) { Text("Keep draft") }
@@ -153,7 +153,7 @@ fun SecureChatScreen(viewModel: SecureChatViewModel, onBack: () -> Unit,
                         }
                         momentReply?.takeIf { edit == null }?.let { reference ->
                             Row(Modifier.fillMaxWidth().padding(horizontal=MaterialTheme.spacing.gutter), verticalAlignment=Alignment.CenterVertically) {
-                                Text("Replying to a Moment",Modifier.weight(1f),style=MaterialTheme.typography.labelLarge)
+                                Text(if(reference.publicShare) "Sharing a public Moment" else "Replying to a Moment",Modifier.weight(1f),style=MaterialTheme.typography.labelLarge)
                                 TextButton(onClick={viewModel.setMomentReply(null)}) { Text("Cancel") }
                             }
                         }

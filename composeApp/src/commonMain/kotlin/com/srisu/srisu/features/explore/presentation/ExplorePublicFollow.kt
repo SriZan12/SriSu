@@ -17,7 +17,7 @@ import org.koin.compose.viewmodel.koinViewModel
     var confirm by remember(coupleId) {mutableStateOf(false)}
     LaunchedEffect(coupleId) {vm.enter(coupleId)}
     MomentLifecycle(vm::active)
-    TextButton(onClick={expanded=true;vm.refresh()},modifier=Modifier.fillMaxWidth()) {
+    TextButton(onClick={expanded=true;vm.refresh()}) {
         Text(if(state.snapshot?.isFollowing==true) "Following · manage" else "Public follow options")
     }
     if(expanded) ModalBottomSheet(onDismissRequest={expanded=false},sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true)) {
@@ -45,7 +45,8 @@ import org.koin.compose.viewmodel.koinViewModel
         snapshot?.let {store.accept(coupleId,it.isFaved,it.version)}
         failed=snapshot==null
     }
-    Column(horizontalAlignment=androidx.compose.ui.Alignment.CenterHorizontally) {
+    FlowRow(Modifier.widthIn(max=com.srisu.srisu.theme.ExploreTokens.maxWidth).fillMaxWidth(),
+        horizontalArrangement=Arrangement.SpaceBetween, itemVerticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
         snapshot?.takeIf {it.available}?.let {FaveControl(coupleId,it.isFaved,preferences[coupleId],store::set,store::retry)}
         if(failed) TextButton(onClick={retry++}) {Text("Retry Fave status")}
         ExplorePublicFollow(coupleId)

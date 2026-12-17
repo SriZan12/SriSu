@@ -63,5 +63,19 @@ class HomeMomentsViewModel(private val source: MomentSource, private val session
             } while(dirty && visible)
         }
     }
+    suspend fun cover(couple: Long, creator: Long): Moment? {
+        fun allowed(): Boolean {
+            val snapshot = state.value
+            val linked = snapshot.home?.couple ?: return false
+            return visible && sessions.stamp() == stamp && snapshot.fresh && linked.id == couple &&
+                linked.members.any { it.id == creator && it.activeCount > 0 }
+        }
+        if (!allowed()) return null
+        val page = (source.sequence(couple, creator, null) as? NetworkAPIResult.Success)?.response ?: return null
+        if (!allowed()) return null
+        val items = page.results.filter { it.couple == couple && it.createdBy == creator }
+        return items.firstOrNull { !it.hasOpened } ?: items.firstOrNull()
+    }
+
     suspend fun image(url: String) = source.image(url)
 }

@@ -17,20 +17,17 @@ object ExploreTokens {
     val sectionStyle @Composable get() = MaterialTheme.typography.labelSmall.copy(letterSpacing=1.4.sp,fontWeight=FontWeight.Bold)
     val topicStyle @Composable get() = MaterialTheme.typography.labelMedium.copy(fontSize=14.sp,lineHeight=18.sp)
     val tabStyle @Composable get() = MaterialTheme.typography.bodySmall.copy(fontSize=13.sp,fontWeight=FontWeight.Bold)
-    val printLabel @Composable get() = MaterialTheme.typography.bodySmall.copy(fontSize=10.sp,lineHeight=12.sp)
     val story @Composable get() = editorial().copy(fontSize=21.sp,lineHeight=26.sp)
-    val caption @Composable get() = editorial().copy(fontSize=25.sp,lineHeight=28.sp)
     val heading @Composable get() = editorial().copy(fontSize=32.sp,lineHeight=36.sp)
     val navigationLabel @Composable get() = HomeSpace.type(MaterialTheme.typography).bodySmall.copy(fontSize=11.sp,lineHeight=12.sp)
     val maxWidth = 600.dp
     val avatar = 46.dp
     val pairWidth = 76.dp
-    val thumbnailWidth = 112.dp
-    val thumbnailHeight = 120.dp
-    val filmWidth = 36.dp
-    val filmHeight = 46.dp
     fun canvas(colors: ColorScheme) = if (colors.background == LightBackground) Color(0xFFF9F4F2) else colors.background
     fun paper(colors: ColorScheme) = if (colors.background == LightBackground) colors.surface else colors.surfaceContainer
     fun saved(colors: ColorScheme) = if (colors.background == LightBackground) LightSecondaryContainer else colors.surfaceContainerHigh
     @Composable fun editorial(): TextStyle = sriSuTypography(useSerifHeadings = true).headlineMedium
 }
+
+internal val ExploreTokens.star get() = Color(0xFFFFBB72)
+internal val ExploreTokens.cinema get() = Color(0xFF191916)

@@ -179,6 +179,43 @@ class ChatRecoveryTest {
         } finally {vm.closeRoom();vm.viewModelScope.cancel();Dispatchers.resetMain()}
     }
 
+    @Test fun publicMomentOfferWaitsForConsentAndRejectsWithdrawnMedia() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val sessions=com.srisu.srisu.features.moments.MomentFixtures.sessions()
+        val room=ChatFixtures.conversation().copy(accountId=1)
+        sessions.saveSession("""{"draft":"In progress"}""","chat-ui-v1:1:${room.roomId}")
+        val source=com.srisu.srisu.features.moments.FakeMoments()
+        val public=com.srisu.srisu.features.moments.MomentFixtures.partner.copy(couple=42,visibility="public",canReply=false)
+        val ref=com.srisu.srisu.features.moments.data.MomentReference(public.id,42,true)
+        val sent=mutableListOf<Pair<String,String>>()
+        val repository=object:MatrixChatRepository by ChatFixtureRepository(room) {
+            override suspend fun sendMomentReply(roomId:String,text:String,reference:com.srisu.srisu.features.moments.data.MomentReference):Result<String> {
+                sent+=text to reference.url
+                return Result.success("synthetic-txn")
+            }
+        }
+        val vm=SecureChatViewModel(repository,storage=sessions,sessions=sessions,moments=source)
+        try {
+            vm.openMomentReply(ref)
+            vm.openRoom(room.roomId);runCurrent()
+            assertEquals("In progress",vm.messageInput.value)
+            assertNull(vm.momentReply.value)
+            vm.resolveDraftOffer(false)
+            assertEquals(ref,vm.momentReply.value)
+            assertTrue(vm.messageInput.value.startsWith("In progress"))
+            assertTrue(sent.isEmpty())
+            vm.updateMessageInput("Try this?")
+            source.moment=com.srisu.srisu.core.data.remote.NetworkAPIResult.Success(public.copy(visibility="private"))
+            vm.sendMessage();runCurrent()
+            assertTrue(sent.isEmpty())
+            assertEquals("Try this?",vm.messageInput.value)
+            source.moment=com.srisu.srisu.core.data.remote.NetworkAPIResult.Success(public)
+            vm.sendMessage();runCurrent()
+            assertEquals(listOf("Try this?" to ref.url),sent)
+            assertNull(vm.momentReply.value)
+        } finally {vm.closeRoom();vm.viewModelScope.cancel();Dispatchers.resetMain()}
+    }
+
     @Test fun homeDraftWaitsForRestoreAndNeverSilentlyOverwritesOrSends() = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         val sessions = com.srisu.srisu.features.moments.MomentFixtures.sessions()

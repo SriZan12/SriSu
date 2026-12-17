@@ -69,8 +69,8 @@ class PublicMomentRenderTest {
         compose.onNodeWithText("Their page →").performClick()
         assertTrue(actions.containsAll(listOf("move:-1","move:1","profile:3")))
         compose.runOnIdle {state.value=state.value.copy(hasPrevious=false,hasNext=false)}
-        compose.onNodeWithContentDescription("Previous Moment").assertIsNotEnabled()
-        compose.onNodeWithContentDescription("Next Moment").assertIsNotEnabled()
+        compose.onNodeWithContentDescription("Previous Moment").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Next Moment").assertDoesNotExist()
     }
     @Test fun textOnlyMomentAndAppreciationSuccess() {
         val state=mutableStateOf(PublicMomentUiFixture.state(textOnly=true));val actions=mutableListOf<String>()

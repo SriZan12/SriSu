@@ -13,6 +13,18 @@ import kotlin.test.*
 /** Native iOS Compose runtime. Text input here uses semantics, not UIKit keyboard automation. */
 @OptIn(ExperimentalTestApi::class)
 class ExploreIosInteractionTest {
+    @Test fun resizeBothWays()=runSkikoComposeUiTest(size=Size(780f,1688f),density=Density(2f)) {
+        setContent {SriSuTheme {ExploreRenderFixture("together")}}
+        val handle=onNodeWithTag("two-sides-divider")
+        val initial=handle.fetchSemanticsNode().boundsInRoot.top
+        handle.performClick()
+        waitForIdle()
+        val after=handle.fetchSemanticsNode().boundsInRoot.top
+        assertTrue(after < initial)
+        handle.performTouchInput { swipe(center,center.copy(y=center.y+220f),durationMillis=450) }
+        waitForIdle()
+        assertTrue(handle.fetchSemanticsNode().boundsInRoot.top > after)
+    }
     @Test fun searchSelectedMomentAndLibraryReturn()=runSkikoComposeUiTest(size=Size(780f,1688f),density=Density(2f)) {
         val card=FakeExplore.card(10).copy(couple=ExploreCouple(10,"Maya & Kiran"),isFaved=true,
             previews=listOf(FakeExplore.card(10).preview.copy(id=101),FakeExplore.card(10).preview.copy(id=102)))
@@ -21,18 +33,20 @@ class ExploreIosInteractionTest {
         val actions=mutableListOf<String>()
         setContent {SriSuTheme {ExploreContent(state,{state=state.copy(section=it)},{},{},{},{state=state.copy(managing=it)},{},
             {_,_->},{},{},{},{},{MomentFixtures.image},onTab={},onChat={actions+="chat"},onQuery={state=state.copy(query=it)},onOpenMoment={id,moment->actions+="$id:$moment"})}}
-        onNodeWithText("Names, or what they love").performClick()
+        onNodeWithContentDescription("Search couples or interests").performClick()
         onNodeWithTag("explore-search").assertIsFocused().performTextInput("Hiking")
         assertEquals("Hiking",state.query)
         onNodeWithTag("explore-search").performImeAction()
         onNodeWithContentDescription("Go back").performClick()
-        onNodeWithText("Faves").performClick()
-        onNodeWithTag("explore-selected-moment").performClick()
-        assertEquals(listOf("10:101"),actions)
+        onNodeWithContentDescription("Faves").performClick()
+        onNodeWithTag("explore-list").performScrollToNode(hasTestTag("moment-10-102"))
+        onNodeWithTag("moment-10-102").performScrollTo().performClick()
+        onNodeWithTag("explore-list").performScrollToIndex(0)
+        assertEquals(listOf("10:102"),actions)
         onNodeWithContentDescription("Your Faves and followers").performClick()
         onNodeWithText("Your Faves · 1").assertIsDisplayed()
         onNodeWithContentDescription("Go back").performClick()
-        onNodeWithTag("explore-selected-moment").assertExists()
+        onNodeWithTag("moment-10-101").assertExists()
         onNodeWithContentDescription("Chat").performClick()
         assertEquals("chat",actions.last())
     }

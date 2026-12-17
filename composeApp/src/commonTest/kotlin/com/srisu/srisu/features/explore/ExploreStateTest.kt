@@ -51,6 +51,20 @@ open class FakeExplore : ExploreSource {
 }
 
 class ExploreStateTest {
+    @Test fun journalInterleavesActualTimesAndKeepsSequenceIndices() {
+        val one=FakeExplore.card(1)
+        val two=FakeExplore.card(2)
+        val rows=journalEntries(listOf(
+            one.copy(previews=listOf(one.preview.copy(id=11,createdAt="2026-10-22T09:45:00+05:45"),
+                one.preview.copy(id=12,createdAt="2026-10-22T02:00:00Z"))),
+            two.copy(previews=listOf(two.preview.copy(id=21,createdAt="2026-10-22T03:00:00Z"),
+                two.preview.copy(id=22,createdAt="unknown")))
+        ))
+        assertEquals(listOf(11L,21L,12L,22L),rows.map { it.moment.id })
+        assertEquals(listOf(0,0,1,1),rows.map { it.index })
+        assertEquals("4:00 AM",momentTime(rows.first().moment.createdAt,kotlinx.datetime.TimeZone.UTC))
+        assertNull(momentTime("unknown"))
+    }
     private val dispatcher=StandardTestDispatcher()
     @BeforeTest fun before() {Dispatchers.setMain(dispatcher)}
     @AfterTest fun after() {Dispatchers.resetMain()}

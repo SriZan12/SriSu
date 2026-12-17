@@ -119,6 +119,7 @@ class ExploreViewModel(private val source: ExploreSource,private val faves: Fave
         // Keep its geometry/scroll state, but reauthorize before showing its content.
         update(section) {it.copy(fresh=false)}
         clearImages()
+        if (!state.value.active) return // Returning from You two activates this feed once on resume.
         if(!feed(section).loaded || section=="faves" && favesDirty) load(section,false)
         else validate(section)
     }

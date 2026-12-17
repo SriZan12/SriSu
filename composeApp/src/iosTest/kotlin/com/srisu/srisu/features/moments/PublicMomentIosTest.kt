@@ -27,8 +27,8 @@ class PublicMomentIosTest {
         onNodeWithText("Their page →").performClick()
         assertTrue(actions.containsAll(listOf("move:-1","move:1","profile:3")))
         runOnIdle {state.value=state.value.copy(hasPrevious=false,hasNext=false)}
-        onNodeWithContentDescription("Previous Moment").assertIsNotEnabled()
-        onNodeWithContentDescription("Next Moment").assertIsNotEnabled()
+        onNodeWithContentDescription("Previous Moment").assertDoesNotExist()
+        onNodeWithContentDescription("Next Moment").assertDoesNotExist()
     }
 
     @Test fun smallDarkTextMomentCanSendAppreciationAndRecoverFromFailure()=runSkikoComposeUiTest(size=Size(640f,1280f),density=Density(2f,1.8f)) {

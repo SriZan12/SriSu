@@ -41,6 +41,8 @@ class ExploreIosRenderTest {
         bytes.usePinned {NSData.create(bytes=it.addressOf(0),length=bytes.size.toULong()).writeToFile(path,true)}
         println("EXPLORE_RENDER $path")
     }
+    @Test fun together()=render("together")
+    @Test fun togetherEmpty()=render("together-empty",dark=true,fontScale=1.6f,small=true)
     @Test fun visitor()=render("visitor")
     @Test fun visitorWithOneMoment()=render("visitor-single")
     @Test fun discoverWithOneMoment()=render("global-single")
