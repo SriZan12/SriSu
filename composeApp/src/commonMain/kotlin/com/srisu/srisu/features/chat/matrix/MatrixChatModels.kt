@@ -81,6 +81,8 @@ data class MatrixChatRoomState(
     val unread: Boolean? = null,
     /** Failed reaction/edit outbox operations; never silently discard these hidden events. */
     val failedChangeIds: List<String> = emptyList(),
+    /** Null until the local read boundary is verified. 100 is the display ceiling (99+). */
+    val unreadMessageCount: Int? = null,
 )
 
 /**

@@ -26,6 +26,34 @@ class ChatRecoveryTest {
         MessageEvent(MegolmEncryptedMessageEventContent(MegolmMessageValue("synthetic"), sessionId = "test"),
             EventId(id), UserId(sender), RoomId("!synthetic:test"), timestamp), Result.success(content))
 
+    @Test fun unreadMessagesStopAtMyReceiptEvenWhenItIsNotABubble() {
+        val read = event("\$read", Text("Earlier"), 10, partner)
+        val reaction = event("\$reaction", Text("", relatesTo=RelatesTo.Annotation(read.event.id,"❤️")), 11, partner)
+        val first = event("\$first", Text("Hello"), 12, partner)
+        val second = event("\$second", Text("Reply", relatesTo=RelatesTo.Reply(RelatesTo.ReplyTo(first.event.id))), 12, partner)
+        val edit = event("\$edit", Text("* Hey", relatesTo=RelatesTo.Replace(first.event.id, Text("Hey"))), 13, partner)
+        val deleted = TimelineEvent(MessageEvent(RedactedEventContent("m.room.encrypted"), EventId("\$gone"),
+            UserId(partner), RoomId("!synthetic:test"), 14))
+        val events = listOf(deleted, edit, event("\$mine",Text("Me"),15), second,
+            event("\$other",Text("Other"),12,"@other:test"), first, first, reaction, read)
+        assertEquals(2, partnerUnreadCount(events,partner,setOf(reaction.event.id.full)))
+        assertEquals(2, partnerUnreadCount(events,partner,setOf(read.event.id.full)))
+        assertEquals(1, partnerUnreadCount(events,partner,setOf(read.event.id.full, first.event.id.full)))
+        assertEquals(0, partnerUnreadCount(events,partner,setOf(second.event.id.full)))
+        assertEquals(3, partnerUnreadCount(events,partner,emptySet()))
+    }
+
+    @Test fun unreadMessagesDoNotGuessAcrossGapsOrPendingDecryption() {
+        val recent = event("\$recent", Text("Test"), 12, partner)
+        val previous = recent.copy(previousEventId=EventId("\$previous"))
+        assertNull(partnerUnreadCount(listOf(previous),partner,setOf("\$missing")))
+        assertNull(partnerUnreadCount(listOf(recent.copy(content=null)),partner,emptySet()))
+        assertNull(partnerUnreadCount(listOf(previous.copy(gap=TimelineEvent.Gap.GapBefore("batch"))),partner,emptySet()))
+        assertEquals(1, partnerUnreadCount(listOf(previous),partner,setOf("\$previous")))
+        val many = (105L downTo 1L).map { event("\$event$it",Text("Test"),it,partner) }
+        assertEquals(100,partnerUnreadCount(many,partner,emptySet()))
+    }
+
     @Test fun editsKeepIdentityAndReplyAndRejectAnotherSendersReplacement() {
         val original = event("$" + "original", Text("Before", relatesTo = RelatesTo.Reply(RelatesTo.ReplyTo(EventId("$" + "quote")))), 1)
         fun edit(id: String, body: String, time: Long, sender: String = me) = event(id,

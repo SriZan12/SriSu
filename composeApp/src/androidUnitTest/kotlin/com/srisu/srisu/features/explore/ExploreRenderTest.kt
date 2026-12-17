@@ -61,6 +61,30 @@ class ExploreRenderTest {
             view.draw(android.graphics.Canvas(bitmap));file.outputStream().use {bitmap.compress(Bitmap.CompressFormat.PNG,100,it)};bitmap.recycle()
         }
     }
+    @Test fun visitor()=render("visitor")
+    @Test fun visitorWithOneMoment()=render("visitor-single")
+    @Test fun discoverWithOneMoment()=render("global-single")
+    @Test fun visitorSmall()=render("visitor-small",dark=true,fontScale=1.6f,small=true)
+    @Test fun momentsRootUsesThreeSectionsAndHidesBarWhileSearching() {
+        render("global")
+        compose.mainClock.autoAdvance=true
+        compose.onNodeWithText("Moments").assertIsSelected()
+        compose.onNodeWithContentDescription("Chat, 3 unread messages").assertHasClickAction()
+        compose.onNodeWithText("You two").performClick()
+        compose.onNodeWithText("Your shared Moments").assertIsDisplayed()
+        compose.onNodeWithText("Discover").performClick()
+        compose.onNodeWithText("Hiking").performClick()
+        compose.onNodeWithText("1 COUPLE").assertIsDisplayed()
+        compose.onNodeWithText("Moments").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Clear search").performClick()
+        compose.onNodeWithText("LOVE WHAT YOU LOVE").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Go back").performClick()
+        compose.onNodeWithText("See all").performClick()
+        compose.onNodeWithText("Public today").assertIsDisplayed()
+        compose.onNodeWithText("Moments").assertIsSelected()
+        compose.onNodeWithContentDescription("Go back").performClick()
+        compose.onNodeWithText("Find couples").assertIsDisplayed()
+    }
     @Test fun global()=render("global")
     @Test fun faves()=render("faves")
     @Test fun empty()=render("faves-empty")

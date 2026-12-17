@@ -55,7 +55,7 @@ private const val EXPIRY="2026-11-27T06:00:00Z"
     ExploreContent(state,onSelect={state=state.copy(section=it)},onRefresh={},onMore={},onBroader={},
         onManage={state=state.copy(managing=it)},onLibrary={},onFave={_,_->},onRetryFave={},onMoment={},onProfile={},onPreferences={},
         loadImage={Res.readBytes("drawable/will.jpg")},onBack={},onQuery={state=state.copy(query=it)},
-        onInterest={state=state.copy(interestId=it)},onYouTwo={})
+        onInterest={state=state.copy(interestId=it)},onTab={})
 }
 
 @Composable private fun NativeViewerFixture() {

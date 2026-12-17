@@ -1159,19 +1159,33 @@ class TrixnityMatrixChatRepository(
     private fun observeClientRoom(matrixClient: MatrixClient, active: ActiveRoom) {
         val observedGate = checkNotNull(clientOutboxGate) { "Matrix outbox gate is unavailable." }
         timelineLimit.value = TIMELINE_SIZE
+        // The badge can need older receipts than the chat's current display page.
+        // Grow the encrypted event window independently, retaining the UI page size.
+        val historyLimit = MutableStateFlow(TIMELINE_SIZE)
         val timeline = matrixClient.room.getLastTimelineEvents(active.matrixRoomId) {
             allowReplaceContent = false
             minSize = 1
             maxSize = 2000
             decryptionTimeout = TIMELINE_EVENT_TIMEOUT
             fetchTimeout = TIMELINE_EVENT_TIMEOUT
-        }.toFlowList(timelineLimit).resolveTimeline()
+        }.toFlowList(historyLimit).resolveTimeline().combine(timelineLimit) { events, page ->
+            historyLimit.update { maxOf(it, page) }
+            events to page
+        }
         val outbox = matrixClient.room.getOutbox(active.matrixRoomId).flatten().flatMapLatest { pending ->
             if (pending.isEmpty()) flowOf(emptyList())
             else combine(pending.map { it.mediaUploadProgress }) { pending }
         }
         val unread = matrixClient.notification.isUnread(active.matrixRoomId)
-        val receipts = matrixClient.user.getReceiptsById(active.matrixRoomId, UserId(active.partnerMatrixId))
+        val receipts = combine(
+            matrixClient.user.getReceiptsById(active.matrixRoomId, UserId(active.partnerMatrixId)),
+            matrixClient.user.getReceiptsById(active.matrixRoomId, UserId(active.ownMatrixId)),
+        ) { partner, own ->
+            partner?.receipts?.get(ReceiptType.Read)?.eventId?.full to setOfNotNull(
+                own?.receipts?.get(ReceiptType.Read)?.eventId?.full,
+                own?.receipts?.get(ReceiptType.PrivateRead)?.eventId?.full,
+            )
+        }.distinctUntilChanged()
         val security = secureRoomState(matrixClient, active)
         val activity = partnerActivity(active.matrixRoomId, UserId(active.partnerMatrixId),
             matrixClient.user.getPresence(UserId(active.partnerMatrixId)).map { it?.presence.toPartnerPresence() },
@@ -1181,10 +1195,11 @@ class TrixnityMatrixChatRepository(
             launch { maintainSparkRecovery(matrixClient, active) }
             var hasVerifiedSnapshot = false
             var lastVerifiedMessages = emptyList<MatrixChatMessage>()
-            val observations = combine(timeline, outbox, matrixClient.syncState, security, receipts) { events, pending, sync, secure, receipt ->
+            val observations = combine(timeline, outbox, matrixClient.syncState, security, receipts) { window, pending, sync, secure, receipt ->
+                val (events, page) = window
                 val ready = matrixOutboxAllowed(secure, sync, foreground = true)
-                val timelineMessages = if (ready) matrixTimelineMessages(events, active.ownMatrixId, active.partnerMatrixId,
-                    receipt?.receipts?.get(ReceiptType.Read)?.eventId?.full) else emptyList()
+                val timelineMessages = if (ready) matrixTimelineMessages(events.take(page), active.ownMatrixId, active.partnerMatrixId,
+                    receipt.first) else emptyList()
                 val pendingMessages = if (ready) pending.mapNotNull { it.toMessage(active.ownMatrixId) }
                     .filter { candidate ->
                         timelineMessages.none { it.id == candidate.id || it.stableKey == candidate.stableKey }
@@ -1194,10 +1209,16 @@ class TrixnityMatrixChatRepository(
                     secure = secure,
                     syncState = sync,
                     pendingTransactionIds = pending.map { it.transactionId },
+                    unreadWindow = if (ready && events.size == historyLimit.value && events.size < 2000 &&
+                        events.lastOrNull()?.previousEventId != null &&
+                        events.none { it.gap?.hasGapBefore == true || it.event.id.full in receipt.second ||
+                            (it.event.sender.full == active.partnerMatrixId && it.event.isEncrypted && it.content?.getOrNull() == null) }
+                    ) events.size else null,
                     state = MatrixChatRoomState(
                         roomId = active.djangoRoomId,
                         accountId = active.stamp.accountId,
-                        hasOlder = events.size >= timelineLimit.value && timelineLimit.value < 2000,
+                        unreadMessageCount = if (ready) partnerUnreadCount(events, active.partnerMatrixId, receipt.second) else null,
+                        hasOlder = events.size >= page && page < 2000,
                         failedChangeIds = if (ready) pending.filter { it.sendError != null && it.toMessage(active.ownMatrixId) == null }.map { it.transactionId } else emptyList(),
                         messages = (timelineMessages + pendingMessages)
                             .distinctBy(MatrixChatMessage::id)
@@ -1227,7 +1248,19 @@ class TrixnityMatrixChatRepository(
             collectWithOutboxGateFailClosed(
                 gate = observedGate,
                 source = observations.combine(unread) { observation, unseen ->
-                    observation.copy(state = observation.state.copy(unread = unseen.takeIf { observation.secure && observation.syncState == SyncState.RUNNING }))
+                    val ready = observation.secure && observation.syncState == SyncState.RUNNING
+                    val count = when {
+                        !ready -> null
+                        !unseen -> 0
+                        else -> observation.state.unreadMessageCount
+                    }
+                    if (ready && unseen && count == null) observation.unreadWindow?.let { size ->
+                        historyLimit.update { maxOf(it, (size * 2).coerceAtMost(2000)) }
+                    }
+                    observation.copy(state = observation.state.copy(
+                        unread = (unseen && count != 0).takeIf { ready },
+                        unreadMessageCount = count,
+                    ))
                 }.combine(activity) { observation, partner ->
                     val visible = observation.secure && observation.syncState == SyncState.RUNNING && lifetime.foreground.value
                     observation.copy(state = observation.state.copy(
@@ -1869,6 +1902,7 @@ class TrixnityMatrixChatRepository(
         val secure: Boolean,
         val syncState: SyncState,
         val pendingTransactionIds: List<String>,
+        val unreadWindow: Int?,
     )
 
     private data class ActiveRoom(

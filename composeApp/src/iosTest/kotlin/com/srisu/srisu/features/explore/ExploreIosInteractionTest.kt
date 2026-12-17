@@ -20,7 +20,7 @@ class ExploreIosInteractionTest {
             faves=ExploreFeed(listOf(card),loaded=true,fresh=true),savedTotal=1,library=SavedLibrary(listOf(SavedCouple(10,card.couple,true,true)),loaded=true)))
         val actions=mutableListOf<String>()
         setContent {SriSuTheme {ExploreContent(state,{state=state.copy(section=it)},{},{},{},{state=state.copy(managing=it)},{},
-            {_,_->},{},{},{},{},{MomentFixtures.image},onBack={actions+="back"},onQuery={state=state.copy(query=it)},onOpenMoment={id,moment->actions+="$id:$moment"})}}
+            {_,_->},{},{},{},{},{MomentFixtures.image},onTab={},onChat={actions+="chat"},onQuery={state=state.copy(query=it)},onOpenMoment={id,moment->actions+="$id:$moment"})}}
         onNodeWithText("Names, or what they love").performClick()
         onNodeWithTag("explore-search").assertIsFocused().performTextInput("Hiking")
         assertEquals("Hiking",state.query)
@@ -33,15 +33,15 @@ class ExploreIosInteractionTest {
         onNodeWithText("Your Faves · 1").assertIsDisplayed()
         onNodeWithContentDescription("Go back").performClick()
         onNodeWithTag("explore-selected-moment").assertExists()
-        onNodeWithContentDescription("Go back").performClick()
-        assertEquals("back",actions.last())
+        onNodeWithContentDescription("Chat").performClick()
+        assertEquals("chat",actions.last())
     }
     @Test fun landscapeAndLargeTextKeepEssentialActionsReachable()=runSkikoComposeUiTest(size=Size(1280f,640f),density=Density(2f,1.8f)) {
         var state by mutableStateOf(ExploreState(active=true,section="faves",faves=ExploreFeed(loaded=true,fresh=true,emptyReason="no_faves")))
-        setContent {SriSuTheme(darkTheme=true) {ExploreContent(state,{state=state.copy(section=it)},{},{},{},{},{},{_,_->},{},{},{},{},{null},onBack={},onYouTwo={})}}
+        setContent {SriSuTheme(darkTheme=true) {ExploreContent(state,{state=state.copy(section=it)},{},{},{},{},{},{_,_->},{},{},{},{},{null},onBack={},onTab={})}}
         onNodeWithText("Faves").assertIsDisplayed()
         onNodeWithTag("explore-list").performScrollToNode(hasText("Find couples"))
-        onNodeWithText("Find couples").performClick()
+        onNodeWithText("Find couples").performScrollTo().assertIsDisplayed().performClick()
         assertEquals("global",state.section)
     }
 }

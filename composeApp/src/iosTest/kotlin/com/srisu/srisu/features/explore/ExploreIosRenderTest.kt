@@ -41,6 +41,9 @@ class ExploreIosRenderTest {
         bytes.usePinned {NSData.create(bytes=it.addressOf(0),length=bytes.size.toULong()).writeToFile(path,true)}
         println("EXPLORE_RENDER $path")
     }
+    @Test fun visitor()=render("visitor")
+    @Test fun visitorWithOneMoment()=render("visitor-single")
+    @Test fun discoverWithOneMoment()=render("global-single")
     @Test fun global()=render("global")
     @Test fun faves()=render("faves")
     @Test fun empty()=render("faves-empty")

@@ -71,6 +71,7 @@ data class HomeCoupleUi(
     val plansDone: Int? = null,
     val chatAvailability: MatrixChatAvailability = MatrixChatAvailability.Loading,
     val unread: Boolean? = null,
+    val unreadMessageCount: Int? = null,
     val statusState: HomeStatus = HomeStatus.LOADING,
     val sharingRequest: HomeSection<Boolean> = HomeSection.Loading,
 )
@@ -178,6 +179,7 @@ private fun HomeData.coupleUi(home: MomentHome, today: LocalDate, zone: TimeZone
     val people = couple.members.associate { it.id to HomePersonUi(it.id, it.name, it.photoUrl) }
     val partner = couple.members.firstOrNull { it.id != me }?.let { people.getValue(it.id) } ?: HomePersonUi(0, "", null)
     val days = couple.anniversary?.let { runCatching { LocalDate.parse(it).daysUntil(today).coerceAtLeast(0) + 1 }.getOrNull() }
+    val unreadCount = chat?.takeIf { it.availability is MatrixChatAvailability.Ready && it.unread == true }?.unreadMessageCount
     return HomeCoupleUi(
         id = couple.id,
         partner = partner,
@@ -191,7 +193,7 @@ private fun HomeData.coupleUi(home: MomentHome, today: LocalDate, zone: TimeZone
                 text = when { message.unavailable -> "Open chat to view this message"; message.momentReference != null -> "Replied to a Moment";
                     message.attachment != null -> when (message.attachment.kind) { "audio" -> "Voice message"; "image" -> "Photo"; "video" -> "Video"; else -> "Attachment" }; else -> message.body },
                 sentAt = runCatching { Instant.fromEpochMilliseconds(message.timestampMillis).toLocalDateTime(zone).let { "${it.hour.toString().padStart(2, '0')}:${it.minute.toString().padStart(2, '0')}" } }.getOrDefault(""),
-                unread = 0, partnerOnline = chat.partnerPresence == MatrixPartnerPresence.ONLINE, photoUrls = emptyList(),
+                unread = unreadCount ?: 0, partnerOnline = chat.partnerPresence == MatrixPartnerPresence.ONLINE, photoUrls = emptyList(),
                 messageId = message.id, timestampMillis = message.timestampMillis) },
         challenge = section(challenge?.current ?: challenge?.lastCompleted, challengeLoading, challengeFailed) { challengeUi(it, people) },
         plan = section(plan?.featuredPlan ?: plan?.nextPlan, planLoading, planFailed) { planUi(it, zone) },
@@ -203,7 +205,7 @@ private fun HomeData.coupleUi(home: MomentHome, today: LocalDate, zone: TimeZone
         ideas = section(ideas, ideasLoading, ideasFailed) { it }, ideasFresh = !ideasFailed && !ideasLoading && ideas != null && momentsFresh,
         featuredPlan = plan?.featuredPlan ?: plan?.nextPlan, planFresh = !planFailed && !planLoading && momentsFresh,
         questionsDone = question?.revealedCount, plansDone = plan?.completedCount,
-        chatAvailability = chat?.availability ?: MatrixChatAvailability.Loading, unread = chat?.unread,
+        chatAvailability = chat?.availability ?: MatrixChatAvailability.Loading, unread = chat?.unread, unreadMessageCount = unreadCount,
         statusState = when { statusesFailed -> HomeStatus.FAILED; statusesLoading -> HomeStatus.LOADING; else -> HomeStatus.READY },
         sharingRequest = section(profile, profileLoading, profileFailed) { p -> p.sharing?.let { it.validProposal && it.approvedBy.isNotEmpty() && me !in it.approvedBy } == true },
     )

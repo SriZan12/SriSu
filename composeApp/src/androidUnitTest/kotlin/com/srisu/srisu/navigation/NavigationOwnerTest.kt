@@ -13,6 +13,7 @@ import com.srisu.srisu.features.challenges.navigation.ChallengesDestination
 import com.srisu.srisu.features.sparks.navigation.SparksDestination
 import com.srisu.srisu.navigation.navhost.BottomDestination
 import com.srisu.srisu.navigation.navhost.selectBottomDestination
+import com.srisu.srisu.navigation.navhost.openMomentsChat
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -35,6 +36,7 @@ class NavigationOwnerTest {
             controller = rememberNavController()
             NavHost(controller, startDestination = HomeNavigation.Home) {
                 composable<HomeNavigation.Home> { }
+                composable<ChatNav.PartnerFlow> { }
                 composable<HomeNavigation.Notifications> { }
                 composable<HomeNavigation.Explore> { }
                 composable<HomeNavigation.Questions> { }
@@ -133,12 +135,27 @@ class NavigationOwnerTest {
         compose.waitForIdle()
         compose.runOnIdle { assertTrue(probe.cleared) }
     }
-    @Test fun bottomChatAndDiscoveryReturnToTheirOriginWithoutCoveringTheComposer() {
+    @Test fun unlinkedChatOpensPartnerFlowAndReturnsToMoments() {
         host()
-        compose.runOnIdle {AppNavigator(controller).selectBottomDestination(BottomDestination.PROFILE)}
+        assertEquals(listOf("Home","Questions","Moments","Profile"), BottomDestination.entries.map { it.label })
+        compose.runOnIdle { AppNavigator(controller).selectBottomDestination(BottomDestination.MOMENTS) }
         compose.waitForIdle()
-        val profile=controller.currentBackStackEntry!!.id
-        compose.runOnIdle {AppNavigator(controller).selectBottomDestination(BottomDestination.CHAT)}
+        compose.runOnIdle { AppNavigator(controller).openMomentsChat(linked=false) }
+        compose.waitForIdle()
+        compose.runOnIdle {
+            assertTrue(controller.currentDestination!!.hasRoute<ChatNav.PartnerFlow>())
+            AppNavigator(controller).back()
+        }
+        compose.waitForIdle()
+        compose.runOnIdle { assertEquals(BottomDestination.MOMENTS,BottomDestination.fromDestination(controller.currentDestination)) }
+    }
+    @Test fun momentsChatAndDiscoveryReturnToTheirOriginWithoutCoveringTheComposer() {
+        host()
+        compose.runOnIdle {AppNavigator(controller).selectBottomDestination(BottomDestination.MOMENTS)}
+        compose.waitForIdle()
+        val moments=controller.currentBackStackEntry!!.id
+        assertEquals(BottomDestination.MOMENTS, BottomDestination.fromDestination(controller.currentDestination))
+        compose.runOnIdle {AppNavigator(controller).openMomentsChat(linked = true)}
         compose.waitForIdle()
         compose.runOnIdle {
             assertTrue(controller.currentDestination!!.hasRoute<ChatNav.CoupleConversation>())
@@ -147,7 +164,7 @@ class NavigationOwnerTest {
         }
         compose.waitForIdle()
         compose.runOnIdle {
-            assertEquals(profile,controller.currentBackStackEntry!!.id)
+            assertEquals(moments,controller.currentBackStackEntry!!.id)
             AppNavigator(controller).selectBottomDestination(BottomDestination.HOME)
         }
         compose.waitForIdle()

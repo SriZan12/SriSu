@@ -25,7 +25,7 @@ Quick Share and the Palette picker retain their appearance.
 5. Your challenge opens the existing detail; a completed challenge offers the
    catalogue. Days, revealed questions and completed Plans use actual data.
 
-The bottom destinations are Home, Questions, Chat and Profile. Questions reuses
+The bottom destinations are Home, Questions, Moments and Profile. Home and Moments both open Chat from the top right. Questions reuses
 the Spark catalogue/current/history screen. Explore remains available through
 Profile and the unpaired Home. Chat without a connection enters partner linking.
 The bell opens current Plan, Challenge and profile-sharing requests; it is not a
@@ -78,8 +78,12 @@ it does not currently attach a specific Plan reference.
 Home obtains a summary lease rather than the foreground chat owner. It never
 marks the room read, closes another owner's room, or uploads message previews to
 Django. The local summary excludes own messages, reactions, deleted events and
-Plan/Challenge reference cards. An unread boolean produces a **New** badge;
-the reference's numerical badge is intentionally not fabricated.
+Plan/Challenge reference cards. The latest-message row keeps its **New** marker.
+Home and Moments both show the incoming message count on the Chat icon.
+The count uses the nearest local Matrix read receipt in timeline order and
+saturates at 99+. If the receipt is older than the visible page, only the count
+window expands (up to 2,000 events). Missing keys or an unresolved gap suppress
+the number until the count can be verified.
 
 Leaving Home releases only its own summary. An active conversation remains the
 owner; after it closes, a still-visible summary may resume. The existing Matrix

@@ -38,7 +38,7 @@ import srisu.composeapp.generated.resources.*
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
-fun CoupleProfileScreen(coupleId: Long?, onBack: () -> Unit, vm: CoupleProfileViewModel = koinViewModel(), initialPage: String? = null, planId: Long? = null, onOpenCouple: ((Long) -> Unit)? = null, onPlans: (() -> Unit)? = null, nicknameContent: @Composable (Long) -> Unit = {}, onMoments: ((Long) -> Unit)? = null, followContent: (@Composable (Long) -> Unit)? = null) {
+fun CoupleProfileScreen(coupleId: Long?, onBack: () -> Unit, vm: CoupleProfileViewModel = koinViewModel(), initialPage: String? = null, planId: Long? = null, onOpenCouple: ((Long) -> Unit)? = null, onPlans: (() -> Unit)? = null, nicknameContent: @Composable (Long) -> Unit = {}, onMoments: ((Long) -> Unit)? = null, followContent: (@Composable (Long) -> Unit)? = null, onPrint: ((Long, Long) -> Unit)? = null) {
     val state by vm.state.collectAsState()
     com.srisu.srisu.features.notifications.ReportNotificationScreen(state.profile?.id?.let { id ->
         com.srisu.srisu.features.coupleprofile.navigation.CoupleSection.entries.firstOrNull { it.name == state.page.name }?.let { section ->
@@ -60,6 +60,12 @@ fun CoupleProfileScreen(coupleId: Long?, onBack: () -> Unit, vm: CoupleProfileVi
     val editorScroll = key(state.page, vm.accountId, coupleId) { rememberScrollState() }
     val overview = state.page in setOf(ProfilePage.PROFILE, ProfilePage.PREVIEW, ProfilePage.ANSWER)
     BackHandler(onBack = back)
+    val visitor = state.profile?.takeIf { it.viewer == "visitor" && !it.canEdit && state.page == ProfilePage.PROFILE }
+    if (visitor != null && onPrint != null) {
+        TheirPage(state, visitor, overviewScroll, back, { vm.refresh() }, vm::fave, vm::retryFave,
+            { vm.open(ProfilePage.STORY) }, onPrint, followContent)
+        return
+    }
     MaterialTheme(typography = SriSuPartnerLinkTypography()) {
         Scaffold(
             topBar = { CenterAlignedTopAppBar(

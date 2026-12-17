@@ -973,8 +973,7 @@ were inspected visually in the browser. Design-context API calls were quota-limi
 the implementation derives sizes/controls from existing SriSu tokens and accessible
 touch targets. Exact Figma component properties and pixel fidelity are unverified.
 
-Discover keeps the approved root navigation: Home, Questions, Chat and Profile.
-“You two” returns to Home; a Moments tab does not replace Chat. A thumbnail opens
+The December [Moments root](#moments-root-and-discover) supersedes the original navigation. A thumbnail opens
 the existing typed Moment route with both couple and Moment IDs. “Their page” opens
 the existing visitor Couple Profile, and Back returns through the navigation stack.
 Public visitors use private appreciation notes; no action opens another couple’s
@@ -1046,3 +1045,33 @@ block records are enforced, but retired dating routes do not provide a usable bl
 action. The appreciation throttle is not a substitute for either capability.
 Previously delivered pixels cannot be recalled; do not promise instantaneous
 erasure from another device after revocation.
+
+## Moments root and Discover
+
+The December 17 update follows [Discover 311:8956](https://www.figma.com/design/LztysD1YvINX7RwZpnhhTt/Srisu?node-id=311-8956).
+Frontend baseline `55b28e7` uses the existing feature backend contract at `489d748`.
+The older backend checkout at `d3a7cc0` lacks the paired Global/Faves additions.
+No API changes or new migrations are part of this update.
+
+- Home, Questions, Moments and Profile share the bottom bar. Chat opens full screen
+  from Home and Moments. Both Chat icons use the same Matrix message count.
+  Count distinct incoming messages after the newest own read receipt in room order.
+  Exclude edits, reactions, tombstones and outbox items. Show 99+ for 100 or more.
+  Suppress the number if the timeline is incomplete or the room is unverified.
+  Unlinked accounts enter partner linking for Chat or creation.
+- Moments opens Discover (311:9254). You two shows the authenticated couple’s
+  active Moments. Plus opens the existing composer. Faves keeps the private
+  library, followers and independent opt-in follow behavior.
+- Search (311:9465) and topic results (311:9559) hide the bar. A topic filters by
+  catalogue ID. Clearing or editing it releases that filter. Search suggestions
+  compare the viewer’s own interests with publicly shared interests. The feed
+  does not expose a couple’s anniversary or the author of a print.
+- Public today (311:9609) uses the current feed and its filmstrip. Opening a
+  print hands off the selected IDs to the existing protected viewer. The count
+  describes loaded couples. Back returns to Discover.
+- Their page (311:9147) renders the visitor projection and up to three authorized
+  previews. The ambiguous profile photo arrow opens the matching print directly.
+  No sample day totals, badges or identities are substituted for omitted data.
+- The five layouts use local high-density exports of the Figma icons, shared
+  Back control, native system chrome and the app’s derived dark surfaces.
+  The board contains drawn paths without wired prototype actions.

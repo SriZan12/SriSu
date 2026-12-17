@@ -28,7 +28,7 @@ class ExploreDeviceTest {
     private val cards=(1L..30L).map {id->
         val previews=(1L..3L).map {n->MomentPreview(id*100+n,if(n==1L) "City day out" else "A little time together",
             photos=listOf(MomentPhoto(id*100+n,"fixture",width=900,height=1200)),expiresAt="2026-11-26T12:00:00Z")}
-        ExploreCard(ExploreCouple(id,"Maya & Kiran $id",listOf("one","two"),sharedInterests=listOf("Hiking")),previews.first(),previews=previews,hasUnopened=true)
+        ExploreCard(ExploreCouple(id,"Maya & Kiran $id",listOf("one","two"),sharedInterests=listOf("Hiking")),previews.first(),previews=previews,activeCount=if(id==1L) 4 else 3,hasUnopened=true)
     }
     private var state by mutableStateOf(ExploreState(active=true,global=ExploreFeed(cards,loaded=true,fresh=true),
         faves=ExploreFeed(cards.take(2).map {it.copy(isFaved=true)},loaded=true,fresh=true),
@@ -46,7 +46,7 @@ class ExploreDeviceTest {
                             onManage={state=state.copy(managing=it)},onLibrary={},onFave={id,value->actions+="fave:$id:$value";state=state.copy(preferences=state.preferences+(id to FaveStatus(value)))},
                             onRetryFave={},onMoment={actions+="sequence:$it"},onProfile={actions+="profile:$it"},onPreferences={},loadImage={Res.readBytes("drawable/will.jpg")},
                             onBack={actions+="back"},onQuery={state=state.copy(query=it)},onInterest={state=state.copy(interestId=it)},
-                            onOpenMoment={id,moment->actions+="moment:$id:$moment"},onYouTwo={actions+="home"})
+                            onOpenMoment={id,moment->actions+="moment:$id:$moment"},onChat={actions+="chat"},onCreate={actions+="create"},onTab={})
                     }
                 }
             }
@@ -61,12 +61,32 @@ class ExploreDeviceTest {
         File(instrumentation.targetContext.filesDir,"explore-$name.png").outputStream().use {bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it)}
         bitmap.recycle()
     }
+    @Test fun chatBadgeUpdatesAndClearsWithoutChangingTheAction() {
+        var count by mutableStateOf<Int?>(3)
+        compose.setContent { SriSuTheme { MomentsChatButton(count) { actions += "chat" } } }
+        compose.onNodeWithContentDescription("Chat, 3 unread messages").assertIsDisplayed()
+        compose.runOnIdle { count = 100 }
+        compose.onNodeWithContentDescription("Chat, more than 99 unread messages").assertIsDisplayed()
+        compose.runOnIdle { count = 1 }
+        compose.onNodeWithContentDescription("Chat, 1 unread message").assertIsDisplayed()
+        compose.runOnIdle { count = 0 }
+        compose.onNodeWithContentDescription("Chat").performClick()
+        assertEquals(listOf("chat"), actions)
+    }
     @Test fun searchKeyboardSelectedMomentAndBack() {
         show();capture("discover")
+        compose.onNodeWithText("See all").performClick()
+        compose.onNodeWithText("Public today").assertIsDisplayed()
+        compose.onNodeWithTag("explore-list").performScrollToNode(hasText("+1"))
+        compose.onNodeWithText("+1").performScrollTo().performClick()
+        assertTrue(actions.contains("sequence:1"))
+        capture("public-today")
+        compose.onNodeWithContentDescription("Go back").performClick()
         compose.onNodeWithText("Names, or what they love").performClick()
         compose.onNodeWithTag("explore-search").assertIsFocused().performTextInput("Hiking")
         compose.onNodeWithTag("explore-search").assertTextContains("Hiking");capture("keyboard")
         compose.onNodeWithTag("explore-search").performImeAction()
+        capture("results")
         compose.onNodeWithContentDescription("Go back").performClick()
         compose.onNodeWithText("Faves").performClick();capture("faves")
         compose.onNodeWithTag("explore-selected-moment").performClick()
@@ -74,8 +94,9 @@ class ExploreDeviceTest {
         compose.onNodeWithContentDescription("Your Faves and followers").performClick()
         compose.onNodeWithText("Your Faves · 1").assertIsDisplayed();capture("library")
         compose.onNodeWithContentDescription("Go back").performClick()
-        compose.onNodeWithContentDescription("Go back").performClick()
-        assertTrue(actions.contains("back"))
+        compose.onNodeWithContentDescription("Chat").performClick()
+        compose.onNodeWithContentDescription("New Moment").performClick()
+        assertTrue(actions.containsAll(listOf("chat","create")))
     }
     @Test fun scrollAndManualRefresh() {
         show()
@@ -91,6 +112,7 @@ class ExploreDeviceTest {
         compose.onNodeWithText("Faves").performClick()
         compose.runOnIdle {state=state.copy(faves=ExploreFeed(loaded=true,fresh=true,emptyReason="no_faves"))}
         compose.onNodeWithText("Keep your favourites close").assertIsDisplayed()
+        compose.onNodeWithTag("explore-list").performScrollToNode(hasText("Find couples"))
         compose.onNodeWithText("Find couples").performClick();capture("dark-discover")
         assertEquals("global",state.section)
     }

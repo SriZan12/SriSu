@@ -34,7 +34,7 @@ data class ExploreState(val section: String="global",val scope: String="local",v
     val query: String="",val interestId: Int?=null,val interests: List<ExploreInterest> = emptyList(),
     val interestsLoading: Boolean=false,val interestsError: String?=null,val savedTotal: Int?=null,
     val followersOpen: Boolean=false,val followers: FollowersState=FollowersState(),
-    val following: Map<Long,PublicFollowState> = emptyMap(),val imageRevision: Long=0) {
+    val myInterests: Set<String> = emptySet(),val following: Map<Long,PublicFollowState> = emptyMap(),val imageRevision: Long=0) {
     val feed get()=if(section=="global") global else faves
 }
 
@@ -82,7 +82,8 @@ class ExploreViewModel(private val source: ExploreSource,private val faves: Fave
         if(section=="global") it.copy(global=change(it.global)) else it.copy(faves=change(it.faves)) } }
     fun active(value: Boolean) {
         if(!current() || state.value.active==value) return
-        mutable.update { it.copy(active=value) }
+        mutable.update { it.copy(active=value, myInterests = sessions.currentSession()?.userInterests.orEmpty()
+            .filterNotNull().filter { it.removed != true }.mapNotNull { it.name?.trim()?.lowercase() }.toSet()) }
         ticker?.cancel()
         if(value) {
             val latest=discoveryPreferences()

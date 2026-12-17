@@ -360,8 +360,8 @@ contract before final client verification.
 The [Global/Faves validation record](../validation/global-faves/README.md) tracks
 current isolated checks, final correction passes, Android/iOS builds and actual
 device evidence separately. Historical profile renders above do not verify this
-feature. Existing Home / Questions / Chat / Profile navigation remains; “You two”
-returns to Home rather than replacing a root tab.
+feature. The [December navigation update](moments.md#moments-root-and-discover) moves Chat to the top right and gives Moments a root tab.
+Visitor pages open public prints by ID. Member editing and the separate public follow confirmation are unchanged.
 
 There is no supported user-facing block/report workflow in this scope. Existing
 bilateral block rows are honored, but that does not close the public-release gap.
