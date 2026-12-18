@@ -103,7 +103,7 @@ private fun ProfileEditorDestination(controller: NavController, entry: androidx.
             }
         }
         EditProfileScreen(editProfileViewModel = vm, onBack = onBack,
-            onExplore = if(onBack==null) ({AppNavigator(controller,entry).open(HomeNavigation.Explore)}) else null,
+            onExplore = if(onBack==null) ({AppNavigator(controller,entry).switchTab(HomeNavigation.Explore)}) else null,
             onNotifications = if(onBack==null) ({AppNavigator(controller,entry).open(ProfileNav.Settings)}) else null,
             onSystemBack = AppNavigator(controller, entry)::back, onNavigateInterestScreen = { _, _ ->
             val navigator = AppNavigator(controller, entry)

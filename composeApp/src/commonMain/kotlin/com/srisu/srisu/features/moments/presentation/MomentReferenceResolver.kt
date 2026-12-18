@@ -58,7 +58,7 @@ class MomentReferenceResolver(private val source: MomentSource?, private val ses
             val moment=(result as? NetworkAPIResult.Success)?.response
             val remaining=moment?.let { runCatching { (Instant.parse(it.expiresAt)-Instant.parse(it.serverTime)).inWholeMilliseconds-startedAt.elapsedNow().inWholeMilliseconds }.getOrDefault(0) } ?: 0
             entry.state.value=when {
-                moment!=null && (moment.couple!=reference.couple || (!moment.canReply && !moment.canEdit))->MomentReferenceState.UNAVAILABLE
+                moment!=null && !reference.matches(moment)->MomentReferenceState.UNAVAILABLE
                 moment!=null && remaining<=0->MomentReferenceState.EXPIRED
                 moment!=null->MomentReferenceState.AVAILABLE
                 result is NetworkAPIResult.Error && result.failure.status==410->MomentReferenceState.EXPIRED
@@ -66,6 +66,11 @@ class MomentReferenceResolver(private val source: MomentSource?, private val ses
                 else->MomentReferenceState.RETRY
             }
             if(entry.state.value==MomentReferenceState.AVAILABLE) {
+                if (reference.publicShare && remaining > 30_000) {
+                    delay(30_000)
+                    if (active && own == generation && entries[reference] === entry) refresh(reference)
+                    return@launch
+                }
                 delay(remaining)
                 if(active && own==generation && sessions?.stamp()==stamp) entry.state.value=MomentReferenceState.EXPIRED
             }

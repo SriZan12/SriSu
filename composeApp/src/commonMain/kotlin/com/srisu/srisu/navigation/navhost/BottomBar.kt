@@ -1,5 +1,8 @@
 package com.srisu.srisu.navigation.navhost
 
+import org.jetbrains.compose.resources.painterResource
+import srisu.composeapp.generated.resources.*
+import com.srisu.srisu.theme.ExploreTokens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
@@ -23,12 +26,13 @@ import com.srisu.srisu.theme.transparent
     if (!visible) return
     val space = MaterialTheme.spacing
     val large = LocalDensity.current.fontScale > 1.3f
-    Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = if (large) space.small else 14.dp, vertical = space.small),
+    BoxWithConstraints(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = if (large) space.small else 22.dp, vertical = space.small),
         contentAlignment = Alignment.Center) {
-        Surface(Modifier.widthIn(max = 480.dp).fillMaxWidth(), shape = if (large) MaterialTheme.shapes.large else MaterialTheme.shapes.pill,
-            color = HomeSpace.paper, tonalElevation = 0.dp, shadowElevation = 5.dp) {
+        val twoRows = large && maxWidth < 540.dp
+        Surface(Modifier.widthIn(max = if (large) 720.dp else 480.dp).fillMaxWidth(), shape = if (large) MaterialTheme.shapes.large else MaterialTheme.shapes.pill,
+            color = if (large) HomeSpace.paper else HomeSpace.paper.copy(alpha = .96f), tonalElevation = 0.dp, shadowElevation = 5.dp) {
             Column(Modifier.selectableGroup().padding(space.tiny)) {
-                BottomDestination.entries.chunked(if (large) 2 else 4).forEach { row ->
+                BottomDestination.entries.chunked(if (twoRows) 2 else 4).forEach { row ->
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         row.forEach { destination -> BottomItem(destination, destination == currentDestination, large, Modifier.weight(1f)) { onSelect(destination) } }
                     }
@@ -44,10 +48,19 @@ import com.srisu.srisu.theme.transparent
         .selectable(selected, role = Role.Tab, onClick = { if (!selected) click() }).heightIn(min = space.touchTarget)
         .padding(horizontal = space.tiny, vertical = if (large) space.small else 5.dp)
     if (large) Row(item, horizontalArrangement = Arrangement.spacedBy(space.tiny, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
-        Icon(destination.icon, null, Modifier.size(space.icon), tint)
+        TabIcon(destination, tint)
         Text(destination.label, color = tint, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f, false), textAlign = TextAlign.Center)
     } else Column(item, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically)) {
-        Icon(destination.icon, null, Modifier.size(20.dp), tint)
-        Text(destination.label, color = tint, style = HomeSpace.type(MaterialTheme.typography).bodySmall, textAlign = TextAlign.Center)
+        TabIcon(destination, tint)
+        Text(destination.label, color = tint, style = ExploreTokens.navigationLabel, textAlign = TextAlign.Center)
+    }
+}
+
+@Composable private fun TabIcon(destination: BottomDestination, tint: androidx.compose.ui.graphics.Color) {
+    Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) {
+        val profile = destination == BottomDestination.PROFILE
+        Icon(painterResource(destination.icon), null, Modifier.size(if (profile) 18.dp else 20.dp), tint)
+        if (profile) Icon(painterResource(Res.drawable.discover_glint), null,
+            Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-3).dp).size(9.dp), tint)
     }
 }

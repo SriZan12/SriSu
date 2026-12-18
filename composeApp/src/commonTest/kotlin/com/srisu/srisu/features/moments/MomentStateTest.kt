@@ -121,6 +121,32 @@ class MomentStateTest {
         val ref=MomentReference(7,3);assertEquals(ref,MomentReference.parse(ref.url))
         listOf("https://example.org/7", "srisu://moments/0/couples/3", "srisu://moments/7/couples/3?photo=secret", "srisu://moments/9999999999999999999/couples/3").forEach {assertNull(MomentReference.parse(it))}
     }
+    @Test fun coversOnlyUseCurrentMemberMomentsAndNeverMarkThemViewed()=runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val source = object : FakeMoments() {
+            override suspend fun sequence(couple: Long, creator: Long?, cursor: String?): MomentResult<MomentPage> =
+                NetworkAPIResult.Success(MomentPage(listOf(
+                    MomentFixtures.partner.copy(couple=33), MomentFixtures.mine,
+                    MomentFixtures.partner.copy(id=21,hasOpened=true), MomentFixtures.partner.copy(id=22)
+                )))
+        }
+        val vm=HomeMomentsViewModel(source,MomentFixtures.sessions())
+        try {
+            vm.visible(true)
+            runCurrent()
+            assertEquals(22L, vm.cover(3,2)?.id)
+            assertEquals(7L, vm.cover(3,1)?.id)
+            assertNull(vm.cover(33,2))
+            assertNull(vm.cover(3,4))
+            vm.visible(false)
+            assertNull(vm.cover(3,2))
+            source.homeResult=MomentFixtures.failed(403)
+            vm.visible(true)
+            runCurrent()
+            assertNull(vm.cover(3,2))
+            assertEquals(0, source.views)
+        } finally { vm.viewModelScope.cancel(); Dispatchers.resetMain() }
+    }
     @Test fun homeDeduplicatesAndKeepsIdentityDuringPartialFailure()=runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         val source=FakeMoments();val vm=HomeMomentsViewModel(source,MomentFixtures.sessions())
@@ -202,6 +228,26 @@ class MomentStateTest {
             composer.picked(nativePhoto,MomentFixtures.image,stamp)
             assertNull(viewer.state.value.bytes);assertFalse(viewer.state.value.fresh);assertTrue(composer.state.value.photos.isEmpty())
         } finally {viewer.viewModelScope.cancel();composer.viewModelScope.cancel();Dispatchers.resetMain()}
+    }
+    @Test fun publicChatReferenceRechecksVisibilityAndNeverCountsAsAView()=runTest {
+        val public=MomentFixtures.partner.copy(couple=42,visibility="public",canReply=false)
+        val ref=MomentReference(public.id,42,publicShare=true)
+        assertEquals(ref,MomentReference.parse(ref.url))
+        assertFalse(ref.copy(publicShare=false).matches(public))
+        assertFalse(ref.matches(public.copy(couple=3)))
+        assertFalse(ref.matches(public.copy(id=91)))
+        val source=FakeMoments()
+        source.moment=NetworkAPIResult.Success(public)
+        val resolver=MomentReferenceResolver(source,MomentFixtures.sessions(),backgroundScope)
+        runCurrent()
+        val state=resolver.observe(ref)
+        resolver.retain(ref);resolver.active(true);runCurrent()
+        assertEquals(MomentReferenceState.AVAILABLE,state.value)
+        source.moment=NetworkAPIResult.Success(public.copy(visibility="private"))
+        advanceTimeBy(30001);runCurrent()
+        assertEquals(MomentReferenceState.UNAVAILABLE,state.value)
+        assertEquals(0,source.views)
+        resolver.release(ref)
     }
     @Test fun chatReferenceExpiresAndNeverRecordsAPrefetchView()=runTest {
         val source=FakeMoments();source.moment=NetworkAPIResult.Success(MomentFixtures.partner.copy(expiresAt="2026-10-22T06:00:01Z"))

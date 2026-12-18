@@ -1,11 +1,7 @@
 package com.srisu.srisu.navigation.navhost
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.LibraryBooks
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Forum
-import androidx.compose.ui.graphics.vector.ImageVector
+import org.jetbrains.compose.resources.DrawableResource
+import srisu.composeapp.generated.resources.*
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
 import com.srisu.srisu.navigation.graph.ChatNav
@@ -14,32 +10,16 @@ import com.srisu.srisu.navigation.graph.ProfileNav
 import com.srisu.srisu.navigation.graph.Route
 import com.srisu.srisu.navigation.AppNavigator
 
-/** Chat is a full-screen destination; Back returns to the originating root. */
-fun AppNavigator.selectBottomDestination(destination: BottomDestination) {
-    if(destination==BottomDestination.CHAT) open(destination.route) else switchTab(destination.route)
-}
+fun AppNavigator.selectBottomDestination(destination: BottomDestination) = switchTab(destination.route)
 
-enum class BottomDestination(
-    val icon: ImageVector,
-    val label: String,
-    val route: Route
-) {
-    HOME(
-        icon = Icons.Filled.Home,
-        label = "Home",
-        route = HomeNavigation.Home
-    ),
-    QUESTIONS(Icons.Filled.LibraryBooks, "Questions", HomeNavigation.Questions),
-    CHAT(
-        icon = Icons.Filled.Forum,
-        label = "Chat",
-        route = ChatNav.CoupleConversation(origin = "bottom_bar")
-    ),
-    PROFILE(
-        icon = Icons.Filled.Person,
-        label = "Profile",
-        route = ProfileNav.EditProfile
-    );
+internal fun AppNavigator.openMomentsChat(linked: Boolean) =
+    open(if (linked) ChatNav.CoupleConversation(origin = "moments") else ChatNav.PartnerFlow)
+
+enum class BottomDestination(val icon: DrawableResource, val label: String, val route: Route) {
+    HOME(Res.drawable.discover_home, "Home", HomeNavigation.Home),
+    QUESTIONS(Res.drawable.discover_questions, "Questions", HomeNavigation.Questions),
+    MOMENTS(Res.drawable.discover_moments, "Moments", HomeNavigation.Explore),
+    PROFILE(Res.drawable.discover_profile, "Profile", ProfileNav.EditProfile);
 
     companion object {
         fun fromDestination(destination: NavDestination?): BottomDestination? {
@@ -47,6 +27,7 @@ enum class BottomDestination(
                 destination?.hasRoute<HomeNavigation.Home>() == true -> HOME
                 destination?.hasRoute<ProfileNav.EditProfile>() == true -> PROFILE
                 destination?.hasRoute<HomeNavigation.Questions>() == true -> QUESTIONS
+                destination?.hasRoute<HomeNavigation.Explore>() == true -> MOMENTS
                 else -> null
             }
         }

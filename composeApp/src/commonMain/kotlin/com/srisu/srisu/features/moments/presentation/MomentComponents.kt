@@ -29,8 +29,11 @@ import com.srisu.srisu.theme.spacing
     var loaded by remember(bytes) { mutableStateOf(false) }
     var failed by remember(bytes) { mutableStateOf(false) }
     if(bytes!=null) Box(modifier.semantics {stateDescription=if(loaded) "Photo ready" else if(failed) "Photo unavailable" else "Photo loading"}) {
-        AsyncImage(model=ImageRequest.Builder(context).data(bytes)
-            .memoryCachePolicy(CachePolicy.DISABLED).diskCachePolicy(CachePolicy.DISABLED).build(),
+        val request=remember(context,bytes) {
+            ImageRequest.Builder(context).data(bytes)
+                .memoryCachePolicy(CachePolicy.DISABLED).diskCachePolicy(CachePolicy.DISABLED).build()
+        }
+        AsyncImage(model=request,
             contentDescription=description, modifier=Modifier.matchParentSize(),contentScale=scale,
             onSuccess={loaded=true;failed=false;onPresented()},onError={failed=true;onFailed()})
         if(failed) Icon(Icons.Outlined.BrokenImage,"Photo could not be decoded",Modifier.align(Alignment.Center))
@@ -42,10 +45,22 @@ import com.srisu.srisu.theme.spacing
 
 @Composable internal fun GuardedMomentImage(url: String?, load: suspend (String)->ByteArray?, description: String?,
     modifier: Modifier=Modifier, avatar: Boolean=false, scale: ContentScale=ContentScale.Crop) {
-    val bytes by produceState<ByteArray?>(null,url) { value=null; if(url!=null) value=load(url) }
-    if(avatar && bytes==null) Box(modifier.clip(CircleShape).background(MaterialTheme.colorScheme.secondaryContainer),contentAlignment=Alignment.Center) {
-        Icon(Icons.Outlined.Person,description,tint=MaterialTheme.colorScheme.onSecondaryContainer)
-    } else MomentImage(bytes,description,modifier,scale)
+    // Revoke the previous pixels immediately when the URL changes. A pending load is not a broken photo.
+    key(url) {
+        var pending by remember { mutableStateOf(url != null) }
+        val bytes by produceState<ByteArray?>(null) {
+            if(url!=null) value=load(url)
+            pending=false
+        }
+        when {
+            avatar && bytes==null -> Box(modifier.clip(CircleShape).background(MaterialTheme.colorScheme.secondaryContainer),contentAlignment=Alignment.Center) {
+                Icon(Icons.Outlined.Person,description,tint=MaterialTheme.colorScheme.onSecondaryContainer)
+            }
+            pending -> Box(modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                .semantics { stateDescription="Photo loading" })
+            else -> MomentImage(bytes,description,modifier,scale)
+        }
+    }
 }
 
 @Composable internal fun MomentLifecycle(onActive: (Boolean)->Unit) {

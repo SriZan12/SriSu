@@ -45,20 +45,25 @@ import kotlinx.serialization.Serializable
 @Serializable data class MomentNotePage(val results: List<MomentNote> = emptyList(), val next: String? = null)
 @Serializable data class MomentDiscoveryCouple(val id: Long)
 @Serializable data class MomentPreview(val id: Long, val caption: String = "", val photos: List<MomentPhoto> = emptyList(),
-    @SerialName("expires_at") val expiresAt: String)
+    @SerialName("expires_at") val expiresAt: String, @SerialName("media_kind") val mediaKind: String? = null,
+    @SerialName("poster_url") val posterUrl: String? = null, @SerialName("created_at") val createdAt: String? = null)
 @Serializable data class MomentDiscoveryCard(val couple: MomentDiscoveryCouple, val preview: MomentPreview,
     @SerialName("is_faved") val isFaved: Boolean = false, @SerialName("has_unopened") val hasUnopened: Boolean = false)
 @Serializable data class MomentDiscoveryPage(@SerialName("server_time") val serverTime: String, val results: List<MomentDiscoveryCard> = emptyList(), val next: String? = null)
 
 /** Only IDs survive in an encrypted chat event. No photo/caption is copied into history. */
-@Serializable data class MomentReference(val id: Long, val couple: Long) {
-    val url get() = "srisu://moments/$id/couples/$couple"
+@Serializable data class MomentReference(val id: Long, val couple: Long, val publicShare: Boolean = false) {
+    val url get() = "srisu://${if (publicShare) "public-moments" else "moments"}/$id/couples/$couple"
+
+    fun matches(item: Moment): Boolean = item.id == id && item.couple == couple &&
+        if (publicShare) item.visibility == "public" else item.canReply || item.canEdit
+
     companion object {
         fun parse(value: String?): MomentReference? {
-            val match = value?.let { Regex("^srisu://moments/([1-9][0-9]{0,18})/couples/([1-9][0-9]{0,18})$").matchEntire(it) } ?: return null
-            val id = match.groupValues[1].toLongOrNull() ?: return null
-            val couple = match.groupValues[2].toLongOrNull() ?: return null
-            return MomentReference(id, couple)
+            val match = value?.let { Regex("^srisu://(public-)?moments/([1-9][0-9]{0,18})/couples/([1-9][0-9]{0,18})$").matchEntire(it) } ?: return null
+            val id = match.groupValues[2].toLongOrNull() ?: return null
+            val couple = match.groupValues[3].toLongOrNull() ?: return null
+            return MomentReference(id, couple, match.groupValues[1].isNotEmpty())
         }
     }
 }

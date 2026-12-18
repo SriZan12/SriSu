@@ -1,5 +1,10 @@
 # Home foundation and Moments — implementation record
 
+Current follow-up: [Global, Faves and Discover](#global-faves-and-discover--25-november-2026)
+adds consent-aware search, richer public previews and separate public following.
+Its [verification record](../validation/global-faves/README.md) distinguishes the
+current checks from the historical implementation evidence below.
+
 Work started 2026-10-22. Frontend `dev-core-architecture` starts at
 `98f17e769bf4d0a43b444919f6f81aac91b76b3b`; backend
 `codex/couple-chat-rebuild` at `2a7d1f7d502bbaf3fb11b2330835a0d64bbe3ea5`.
@@ -948,3 +953,148 @@ is run separately. Backend review/verification and initial `social.0024` rollout
 requirements are documented in the companion PR. Physical iPhone recording
 remains unverified. Publication uses frontend PR #36 and backend PR #45, both
 into `dev-core-architecture`, with unrelated Xcode/environment/media work excluded.
+
+## Global, Faves and Discover — 25 November 2026
+
+This follow-up uses `codex/global-faves-figma` in both original project folders,
+starting at frontend `e4acb680b137116c5b4e8dd6db09ecd7e49198a5` and backend
+`d3a7cc04a1ac61760a2d06b3ec8d765f1bb81c7d` on `dev-core-architecture`.
+These are baseline commits. The user subsequently authorized publication in
+[frontend PR #41](https://github.com/SriZan12/SriSu/pull/41) and
+[backend PR #50](https://github.com/SrizanKhadka/SriSu/pull/50), both targeting
+`dev-core-architecture`. They remain unmerged; merging is not authorized.
+
+### Design source and preserved navigation
+
+[Together, page 1:7](https://www.figma.com/design/LztysD1YvINX7RwZpnhhTt/Srisu?node-id=1-7),
+[Discover, 311:8955](https://www.figma.com/design/LztysD1YvINX7RwZpnhhTt/Srisu?node-id=311-8955),
+and [Faves, 311:9758](https://www.figma.com/design/LztysD1YvINX7RwZpnhhTt/Srisu?node-id=311-9758)
+were inspected visually in the browser. Design-context API calls were quota-limited;
+the implementation derives sizes/controls from existing SriSu tokens and accessible
+touch targets. Exact Figma component properties and pixel fidelity are unverified.
+
+The December [Moments root](#moments-root-and-discover) supersedes the original navigation. A thumbnail opens
+the existing typed Moment route with both couple and Moment IDs. “Their page” opens
+the existing visitor Couple Profile, and Back returns through the navigation stack.
+Public visitors use private appreciation notes; no action opens another couple’s
+private Matrix conversation. The approved partner chat and upload flows are retained.
+At large text sizes the two appreciation actions wrap instead of competing for
+one row. Gallery and journal previews expose numbered, captioned accessibility labels.
+
+Appreciation-list requests are cancelled on dismissal, refresh, navigation and
+session changes. Late replies cannot reopen a closed sheet. A failed continuation
+retains its retry action and existing rows. Authorization failures recheck the
+parent Moment before allowing retained media or notes to remain visible; deleting
+one note is not treated as proof that its whole Moment has expired.
+
+### Data, privacy and interaction
+
+- Discover uses the existing local-first Global recommendation feed. Broader
+  discovery remains an explicit existing scope; it is not GPS proximity or a
+  complete worldwide directory. The gallery presents currently active public
+  Moments from that feed, whose lifetime is 24 hours from publication rather than
+  a separate calendar-day endpoint.
+- Search and interest chips are server filters, not filtering of a loaded page.
+  `q` is normalized and limited to 80 code points; `interest_id` refers to the
+  existing catalogue. Only current mutually approved public identity and shared
+  interests are searchable. Private aliases, captions and phone numbers are not.
+- Cards retain legacy `preview` and add up to three distinct `previews`, with
+  `media_kind` and protected `poster_url`. Missing slots are not duplicate media.
+  Pair names/photos and `shared_interests` require their respective current
+  consent. Every preview carries its own expiry; fetching never records a view.
+- Feed cursors freeze query, interest and scope. Stale/expired cursors require a
+  refresh. Visible-card revalidation and account/lifecycle guards prevent treating
+  retained cards as freshly authorized data. Photo/video playback still uses the
+  existing protected endpoints and presentation-based viewed action.
+- Faves are private individual saves, with an authoritative own-list `total_count`.
+  The active Faves feed and saved library are different: saved couples can have no
+  active Moments or become unavailable. Global content never fills an empty Faves
+  feed automatically.
+- The user selected a **separate public-follow opt-in**, preserving private Faves.
+  Following requires explicit disclosure of the follower’s consented identity.
+  Only the followed couple’s current partners can read their incoming list. No
+  historical Faves become follows; no sample “Faved you128” count is implemented.
+- The user selected Go private to withdraw existing public Moments when profile
+  sharing is revoked. This is server-enforced and does not automatically undo
+  itself when the profile is later approved for publication. See the
+  [Couple Profile follow-up](couple-profile.md#discover-public-following-and-go-private--25-november-2026).
+
+### Contracts, rollout and QA
+
+Frontend implementation lives in `features/explore/{data,presentation}` and the
+shared Moments viewer/navigation. Backend additions use `couple_views.py`,
+`couple_feed_service.py`, `couple_repository.py`, `discovery_identity.py`, the
+existing preview serializer and separate public-follow services. No alternate
+chat, media player, upload system or public profile store is introduced.
+
+Deploy backend support and additive `social.0026_public_couple_follows` before
+the client. The migration creates separate follow/version tables without converting
+Faves. Existing feed fields remain compatible. Update the frontend snapshot from
+backend-owned `contracts/core-1` after the final route changes, then verify the pair.
+No user database migration or production deployment is performed by local tests.
+
+The [current validation record](../validation/global-faves/README.md) holds exact
+test counts and outstanding device checks. Earlier screenshots/build results above
+are historical and are not evidence for this follow-up. Query-count regression tests
+cover mixed video previews; public search still needs growing-directory latency
+measurement, and full protected-photo downloads need device/network profiling.
+
+User-facing block/unblock and report/moderation remain a public-release gap. Existing
+block records are enforced, but retired dating routes do not provide a usable block
+action. The appreciation throttle is not a substitute for either capability.
+Previously delivered pixels cannot be recalled; do not promise instantaneous
+erasure from another device after revocation.
+
+## Moments root and Discover
+
+The December 17 checkpoint followed [Discover 311:8956](https://www.figma.com/design/LztysD1YvINX7RwZpnhhTt/Srisu?node-id=311-8956).
+Frontend checkpoint `ea7dc9a` uses the existing feature backend contract at `489d748`.
+The older backend checkout at `d3a7cc0` lacks the paired Global/Faves additions.
+No API changes or new migrations are part of this update.
+
+- Home, Questions, Moments and Profile share the bottom bar. Chat opens full screen
+  from Home and Moments. Both Chat icons use the same Matrix message count.
+  Count distinct incoming messages after the newest own read receipt in room order.
+  Exclude edits, reactions, tombstones and outbox items. Show 99+ for 100 or more.
+  Suppress the number if the timeline is incomplete or the room is unverified.
+  Unlinked accounts enter partner linking for Chat or creation.
+- The three approved studies supersede the tab layout in 311:9254. Linked
+  members start on You two with direct Faves and Discover links. Unlinked
+  viewers start in Discover and can connect from the partner action.
+- Two sides stacks the two creator sequences behind a draggable curved divider.
+  Tap the heart to resize without dragging. Each cover uses the first unseen
+  Moment on that creator’s first page, falling back to its first item. Audience
+  and time apply to that cover. Opening a preview navigates to that exact item.
+  A missing cover falls back to the creator sequence. Empty panels link to
+  chat or creation. Reply opens the couple conversation with the reference.
+- Our 24 hours orders the loaded Faves previews by creation instant, showing
+  local time. The backend pages by couple, so the journal can interleave
+  additional posts as pages arrive. Up to three per couple are available
+  inline. +N opens that couple’s sequence. The private library remains
+  accessible even when there are no active posts. Public following requires
+  a separate opt-in. Previewing a Moment does not record a view.
+- Search (311:9465) and topic results (311:9559) hide the bar. A topic filters by
+  catalogue ID. Clearing or editing it releases that filter. Search suggestions
+  compare the viewer’s own interests with publicly shared interests. The feed
+  does not expose a couple’s anniversary or the author of a print.
+- Discover (311:9609) uses one horizontal pager with a synchronized thumbnail
+  strip. Swipe, tap a thumbnail, open the photo or the +N sequence, or tap the
+  names for the visitor profile. Selection is restored by couple ID while that
+  couple remains available. Explore opens search and the star opens Faves.
+- Show partner opens an editable, unsent draft in the existing encrypted
+  conversation. Public references use srisu://public-moments/{id}/couples/{owner}
+  with no media or caption copied into chat. The private reply format stays
+  unchanged. Clients without the new parser can still read the message body.
+  Sending and resolving recheck the authenticated Moment and its visibility.
+  The viewer still enforces current access. A follow, save or share never
+  grants permission to read withdrawn media.
+- Public photos use the media dimensions, bounded for extreme aspect ratios.
+  The author links to the couple page. Appreciation notes, private Faves and
+  consent-based public follows remain independent. Saving or removing from
+  the feed offers Undo after server confirmation.
+- Their page (311:9147) renders the visitor projection and up to three authorized
+  previews. The ambiguous profile photo arrow opens the matching print directly.
+  No sample day totals, badges or identities are substituted for omitted data.
+- The five layouts use local high-density exports of the Figma icons, shared
+  Back control, native system chrome and the app’s derived dark surfaces.
+  The board contains drawn paths without wired prototype actions.

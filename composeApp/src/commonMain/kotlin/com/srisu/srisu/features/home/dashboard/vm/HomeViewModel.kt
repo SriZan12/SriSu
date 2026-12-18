@@ -178,7 +178,7 @@ class HomeViewModel(
                 room = id; repository.openSummary(id, owner)
                 repository.observeRoom(id).collect { snapshot ->
                     sessions.ensureCurrent(stamp)
-                    if (expected == generation) data.update { it.copy(chat = if (snapshot.accountId == stamp.accountId) snapshot else snapshot.copy(messages = emptyList(), unread = null)) }
+                    if (expected == generation) data.update { it.copy(chat = if (snapshot.accountId == stamp.accountId) snapshot else snapshot.copy(messages = emptyList(), unread = null, unreadMessageCount = null)) }
                 }
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (_: Exception) { if (sessions.stamp() == stamp && expected == generation) data.update {

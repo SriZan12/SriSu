@@ -185,7 +185,7 @@ fun NavGraphBuilder.chatGraph(controller: NavController) {
                 vm.openRoom(roomId)
                 vm.offerDraftPreset(route.draftPreset)
                 if(route.momentId!=null && route.momentCoupleId!=null && route.momentId>0 && route.momentCoupleId>0)
-                    vm.openMomentReply(com.srisu.srisu.features.moments.data.MomentReference(route.momentId,route.momentCoupleId))
+                    vm.openMomentReply(com.srisu.srisu.features.moments.data.MomentReference(route.momentId,route.momentCoupleId,publicShare=route.origin=="publicMoment"))
             }
             DisposableEffect(entry, roomId) {
                 onDispose { vm.leaveDestination() }

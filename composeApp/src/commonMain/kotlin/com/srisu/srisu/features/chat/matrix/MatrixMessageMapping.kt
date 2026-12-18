@@ -39,6 +39,36 @@ private fun RoomMessageEventContent.typedDisplayBody(): String {
     return if (this is RoomMessageEventContent.FileBased && text in setOf("Photo", "Video", "Voice message", fileName)) "" else text
 }
 
+/**
+ * Trixnity emits events newest first. A receipt can refer to a reaction, edit or
+ * tombstone, so locate it before filtering. Timestamps may tie or be skewed.
+ * Ignore incomplete windows instead of presenting a partial total as exact.
+ */
+internal fun partnerUnreadCount(
+    newestFirst: List<TimelineEvent>,
+    partnerId: String,
+    readIds: Set<String>,
+): Int? {
+    val seen = mutableSetOf<String>()
+    var count = 0
+    for (item in newestFirst) {
+        val event = item.event
+        if (event.id.full in readIds) return count
+        if (event.sender.full == partnerId && event.isEncrypted &&
+            event.unsigned?.redactedBecause == null && seen.add(event.id.full)) {
+            val content = item.content?.getOrNull() ?: return null
+            if (content is RoomMessageEventContent &&
+                content.relatesTo !is RelatesTo.Annotation && content.relatesTo !is RelatesTo.Replace) {
+                if (++count >= 100) return 100
+            }
+        }
+        if (item.gap?.hasGapBefore == true) return null
+    }
+    val oldest = newestFirst.lastOrNull() ?: return null
+    if (oldest.previousEventId?.full in readIds) return count
+    return count.takeIf { readIds.isEmpty() && oldest.previousEventId == null }
+}
+
 internal fun matrixTimelineMessages(events: List<TimelineEvent>, ownId: String, partnerId: String, readId: String?): List<MatrixChatMessage> {
     val allowed = events.filter { it.event.sender.full in setOf(ownId, partnerId) }
     val reactions = allowed.filter { it.event.isEncrypted }

@@ -200,7 +200,7 @@ the migration at that date, not the current feature coverage.
 
 ## Home integration — 9 November 2026
 
-The bottom tabs are now Home, Questions, Chat and Profile. Questions reuses Spark catalogue/current/history; Explore remains reachable from Profile and unpaired Home. Unpaired Chat enters partner linking. Home → feature → chat keeps the originating feature on the back stack. See [Home couple space](home-couple-space.md).
+The bottom tabs are now Home, Questions, Moments and Profile. Home and Moments both open Chat from the top right. Questions reuses Spark catalogue/current/history; Explore remains reachable from Profile and unpaired Home. Unpaired Chat enters partner linking. Home → feature → chat keeps the originating feature on the back stack. See [Home couple space](home-couple-space.md).
 
 ## Photo, interest and loading repair (2026-11-22)
 

@@ -59,7 +59,7 @@ fun NavGraphBuilder.homeGraph(controller: NavHostController) {
                 onDraft = { nav.open(ChatNav.CoupleConversation(origin = "home", draftPreset = it)) },
                 onIdeaPlan = { nav.open(com.srisu.srisu.features.plans.navigation.PlansDestination(ideaId = it)) },
                 onEditPlan = { nav.open(com.srisu.srisu.features.plans.navigation.PlansDestination(id = it, edit = true)) },
-                onExplore = { nav.open(HomeNavigation.Explore) },
+                onExplore = { nav.switchTab(HomeNavigation.Explore) },
                 onSharing = { nav.open(CoupleProfileDestination(section = com.srisu.srisu.features.coupleprofile.navigation.CoupleSection.SHARING)) },
             )
         }

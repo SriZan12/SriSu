@@ -26,6 +26,34 @@ class ChatRecoveryTest {
         MessageEvent(MegolmEncryptedMessageEventContent(MegolmMessageValue("synthetic"), sessionId = "test"),
             EventId(id), UserId(sender), RoomId("!synthetic:test"), timestamp), Result.success(content))
 
+    @Test fun unreadMessagesStopAtMyReceiptEvenWhenItIsNotABubble() {
+        val read = event("\$read", Text("Earlier"), 10, partner)
+        val reaction = event("\$reaction", Text("", relatesTo=RelatesTo.Annotation(read.event.id,"❤️")), 11, partner)
+        val first = event("\$first", Text("Hello"), 12, partner)
+        val second = event("\$second", Text("Reply", relatesTo=RelatesTo.Reply(RelatesTo.ReplyTo(first.event.id))), 12, partner)
+        val edit = event("\$edit", Text("* Hey", relatesTo=RelatesTo.Replace(first.event.id, Text("Hey"))), 13, partner)
+        val deleted = TimelineEvent(MessageEvent(RedactedEventContent("m.room.encrypted"), EventId("\$gone"),
+            UserId(partner), RoomId("!synthetic:test"), 14))
+        val events = listOf(deleted, edit, event("\$mine",Text("Me"),15), second,
+            event("\$other",Text("Other"),12,"@other:test"), first, first, reaction, read)
+        assertEquals(2, partnerUnreadCount(events,partner,setOf(reaction.event.id.full)))
+        assertEquals(2, partnerUnreadCount(events,partner,setOf(read.event.id.full)))
+        assertEquals(1, partnerUnreadCount(events,partner,setOf(read.event.id.full, first.event.id.full)))
+        assertEquals(0, partnerUnreadCount(events,partner,setOf(second.event.id.full)))
+        assertEquals(3, partnerUnreadCount(events,partner,emptySet()))
+    }
+
+    @Test fun unreadMessagesDoNotGuessAcrossGapsOrPendingDecryption() {
+        val recent = event("\$recent", Text("Test"), 12, partner)
+        val previous = recent.copy(previousEventId=EventId("\$previous"))
+        assertNull(partnerUnreadCount(listOf(previous),partner,setOf("\$missing")))
+        assertNull(partnerUnreadCount(listOf(recent.copy(content=null)),partner,emptySet()))
+        assertNull(partnerUnreadCount(listOf(previous.copy(gap=TimelineEvent.Gap.GapBefore("batch"))),partner,emptySet()))
+        assertEquals(1, partnerUnreadCount(listOf(previous),partner,setOf("\$previous")))
+        val many = (105L downTo 1L).map { event("\$event$it",Text("Test"),it,partner) }
+        assertEquals(100,partnerUnreadCount(many,partner,emptySet()))
+    }
+
     @Test fun editsKeepIdentityAndReplyAndRejectAnotherSendersReplacement() {
         val original = event("$" + "original", Text("Before", relatesTo = RelatesTo.Reply(RelatesTo.ReplyTo(EventId("$" + "quote")))), 1)
         fun edit(id: String, body: String, time: Long, sender: String = me) = event(id,
@@ -148,6 +176,43 @@ class ChatRecoveryTest {
             vm.openMomentReply(reference);vm.updateMessageInput("A thought for you");vm.sendMessage();runCurrent()
             assertEquals(reference,received);assertEquals(reference,vm.momentReply.value);assertEquals("A thought for you",vm.messageInput.value)
             succeeds=true;vm.sendMessage();runCurrent();assertNull(vm.momentReply.value);assertEquals("",vm.messageInput.value)
+        } finally {vm.closeRoom();vm.viewModelScope.cancel();Dispatchers.resetMain()}
+    }
+
+    @Test fun publicMomentOfferWaitsForConsentAndRejectsWithdrawnMedia() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val sessions=com.srisu.srisu.features.moments.MomentFixtures.sessions()
+        val room=ChatFixtures.conversation().copy(accountId=1)
+        sessions.saveSession("""{"draft":"In progress"}""","chat-ui-v1:1:${room.roomId}")
+        val source=com.srisu.srisu.features.moments.FakeMoments()
+        val public=com.srisu.srisu.features.moments.MomentFixtures.partner.copy(couple=42,visibility="public",canReply=false)
+        val ref=com.srisu.srisu.features.moments.data.MomentReference(public.id,42,true)
+        val sent=mutableListOf<Pair<String,String>>()
+        val repository=object:MatrixChatRepository by ChatFixtureRepository(room) {
+            override suspend fun sendMomentReply(roomId:String,text:String,reference:com.srisu.srisu.features.moments.data.MomentReference):Result<String> {
+                sent+=text to reference.url
+                return Result.success("synthetic-txn")
+            }
+        }
+        val vm=SecureChatViewModel(repository,storage=sessions,sessions=sessions,moments=source)
+        try {
+            vm.openMomentReply(ref)
+            vm.openRoom(room.roomId);runCurrent()
+            assertEquals("In progress",vm.messageInput.value)
+            assertNull(vm.momentReply.value)
+            vm.resolveDraftOffer(false)
+            assertEquals(ref,vm.momentReply.value)
+            assertTrue(vm.messageInput.value.startsWith("In progress"))
+            assertTrue(sent.isEmpty())
+            vm.updateMessageInput("Try this?")
+            source.moment=com.srisu.srisu.core.data.remote.NetworkAPIResult.Success(public.copy(visibility="private"))
+            vm.sendMessage();runCurrent()
+            assertTrue(sent.isEmpty())
+            assertEquals("Try this?",vm.messageInput.value)
+            source.moment=com.srisu.srisu.core.data.remote.NetworkAPIResult.Success(public)
+            vm.sendMessage();runCurrent()
+            assertEquals(listOf("Try this?" to ref.url),sent)
+            assertNull(vm.momentReply.value)
         } finally {vm.closeRoom();vm.viewModelScope.cancel();Dispatchers.resetMain()}
     }
 

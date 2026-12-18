@@ -93,7 +93,8 @@ private fun NavigationShell(access: StartupState.Available, member: CoupleAccess
                 Text(stringResource(Res.string.nav_membership_retry))
             }
         } },
-        bottomBar = { AppBottomBar({ destination -> if (destination == BottomDestination.CHAT && member?.coupleId == null) navigator.open(ChatNav.PartnerFlow) else navigator.selectBottomDestination(destination) }, tab, tab != null) }
+        // Moments overlays the same bar on its feed and hides it for search and library details.
+        bottomBar = { AppBottomBar(navigator::selectBottomDestination, tab, tab != null && tab != BottomDestination.MOMENTS) }
     ) { padding ->
         AppNavHost(controller, start, access.session, protected, onLeaveAuth,
             Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding))

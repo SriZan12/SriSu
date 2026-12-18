@@ -41,6 +41,7 @@ class SecureChatViewModel(
     private val pendingMoment = MutableStateFlow<MomentReference?>(null)
     val momentReply = pendingMoment.asStateFlow()
     private var routeMoment: MomentReference? = null
+    val offeringPublicMoment get() = routeMoment?.publicShare == true
     fun setMomentReply(reference: MomentReference?) {
         pendingMoment.value=reference
         if(reference!=null) { local.update { it.copy(reply=null) } }
@@ -48,7 +49,11 @@ class SecureChatViewModel(
     }
     fun openMomentReply(reference: MomentReference) {
         if(routeMoment==reference) return
-        routeMoment=reference; setMomentReply(reference)
+        routeMoment=reference
+        if (reference.publicShare) {
+            routeDraft = "Can we do this together?"
+            if (savedScope != null) applyRouteDraft()
+        } else setMomentReply(reference)
     }
     private val _state = MutableStateFlow<MatrixChatRoomState?>(null)
     val state: StateFlow<MatrixChatRoomState?> = _state.asStateFlow()
@@ -167,7 +172,12 @@ class SecureChatViewModel(
         val text = routeDraft ?: return
         if (draftOffered) return
         draftOffered = true; routeDraft = null
-        if (_messageInput.value.isBlank() && local.value.reply == null && pendingMoment.value == null) { _messageInput.value = text; saveUi() }
+        if (pendingMoment.value == routeMoment && routeMoment?.publicShare == true) return
+        if (_messageInput.value.isBlank() && local.value.reply == null && pendingMoment.value == null) {
+            pendingMoment.value = routeMoment?.takeIf { it.publicShare }
+            _messageInput.value = text
+            saveUi()
+        }
         else _draftOffer.value = text
     }
     /** null cancels; false appends; true replaces only after an explicit choice. */
@@ -179,7 +189,10 @@ class SecureChatViewModel(
             _composerValidationError.value = "The combined draft is too long. Keep your draft or replace it."; return
         }
         _draftOffer.value = null
-        if (replace) { pendingMoment.value = null; routeMoment = null; local.update { it.copy(reply = null) } }
+        if (replace || routeMoment?.publicShare == true) {
+            pendingMoment.value = routeMoment?.takeIf { it.publicShare }
+            local.update { it.copy(reply = null) }
+        }
         _messageInput.value = text
         saveUi()
     }
@@ -191,7 +204,7 @@ class SecureChatViewModel(
         savedStamp = sessions?.stamp()
         val saved = runCatching { storage?.getSession(key)?.let { Json.decodeFromString<SavedUi>(it) } }.getOrNull() ?: SavedUi()
         if (!editedDuringOpening) _messageInput.value = saved.draft
-        if(routeMoment==null) pendingMoment.value=saved.moment
+        if(routeMoment==null || routeMoment?.publicShare==true) pendingMoment.value=saved.moment
         local.update { it.copy(reply = saved.reply.takeIf {pendingMoment.value==null}, preferences = it.preferences.copy(chatTheme = saved.theme)) }
         if (editedDuringOpening) saveUi()
         applyRouteDraft()
@@ -372,7 +385,10 @@ class SecureChatViewModel(
                     val result=moments?.get(moment.id)
                     val eligible=(result as? NetworkAPIResult.Success)?.response
                     if(roomId!=activeRoom || roomOperation!=operation) return@launch
-                    if(eligible==null || eligible.couple!=moment.couple || (!eligible.canReply && !eligible.canEdit)) {
+                    if (pendingMoment.value != moment) return@launch
+                    if (eligible == null || !moment.matches(eligible) || !runCatching {
+                        kotlin.time.Instant.parse(eligible.expiresAt) > kotlin.time.Instant.parse(eligible.serverTime)
+                    }.getOrDefault(false)) {
                         _composerValidationError.value="This Moment is no longer available. Cancel its context to send your text on its own."
                         return@launch
                     }

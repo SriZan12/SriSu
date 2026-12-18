@@ -309,7 +309,7 @@ class HomeViewModelTest {
     @Test fun homeUsesOnlyTheSummaryLeaseAndNeverMarksMessagesRead() = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         val sessions = MomentFixtures.sessions()
-        val base = ChatFixtureRepository(ChatFixtures.conversation().copy(accountId = 1, unread = true))
+        val base = ChatFixtureRepository(ChatFixtures.conversation().copy(accountId = 1, unread = true, unreadMessageCount = 3))
         var summaries = 0; var closed = 0; var opened = 0; var reads = 0
         val matrix = object : MatrixChatRepository by base {
             override fun openSummary(roomId: String, owner: MatrixChatRoomOwner) { summaries++ }
@@ -322,6 +322,7 @@ class HomeViewModelTest {
         try {
             vm.visible(true); runCurrent(); assertEquals(1, summaries); assertEquals(0, opened); assertEquals(0, reads)
             assertTrue(vm.state.value.couple!!.unread == true)
+            assertEquals(3, vm.state.value.couple!!.unreadMessageCount)
             vm.visible(false); runCurrent(); assertTrue(closed > 0)
             sessions.clearSession(); runCurrent(); assertNull(vm.state.value.couple)
         } finally { vm.viewModelScope.cancel(); backgroundScope.cancel(); runCurrent(); Dispatchers.resetMain() }

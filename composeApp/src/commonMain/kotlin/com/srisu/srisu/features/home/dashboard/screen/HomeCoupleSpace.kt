@@ -246,6 +246,10 @@ import kotlin.time.Instant
                     Icon(Icons.Outlined.Notifications, null, Modifier.size(21.dp))
                 }
             }
+            com.srisu.srisu.features.explore.presentation.MomentsChatButton(
+                unreadCount = state.couple?.unreadMessageCount,
+                onClick = if (state.couple == null) actions.onFindPartner else actions.onChat
+            )
         }
     }
     if (largeText) Column(Modifier.fillMaxWidth()) {
