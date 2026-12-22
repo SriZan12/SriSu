@@ -22,6 +22,8 @@ internal class ChatMediaController(private val native: NativeChatMedia, private 
         private set
     var preparing by mutableStateOf(false)
         private set
+    var choosingWallpaper by mutableStateOf(false)
+        private set
     val player = ChatPlaybackOwner(native, scope, repository.uiState, {})
     private var relinquished = false
     private var sendRecording = false
@@ -70,6 +72,29 @@ internal class ChatMediaController(private val native: NativeChatMedia, private 
         sendRecording=false; preparing=true
         native.pick(source) {raw,bytes -> receive(raw,bytes,current,state.accountId,state.roomId)}
     }
+    fun pickWallpaper() {
+        if (preparing || recording) return
+        dismiss()
+        val state = repository.uiState.value
+        val request = ++generation
+        preparing = true
+        choosingWallpaper = true
+        native.pickPhotos(1) { batch ->
+            scope.launch {
+                if (request != generation) return@launch
+                val bytes = batch.photos.firstOrNull()
+                val image = bytes?.let { withContext(Dispatchers.Default) { decodePrivatePhoto(it) } }
+                if (request != generation) return@launch
+                choosingWallpaper = false
+                preparing = false
+                val current = repository.uiState.value
+                if (current.accountId != state.accountId || current.roomId != state.roomId) return@launch
+                if (image != null) repository.setWallpaperPhoto(image)
+                else if (bytes != null || batch.failedCount > 0) repository.mediaError("Couldn’t open that photo. Try another one.")
+            }
+        }
+    }
+
     fun record(lock: Boolean = false) {
         if (preparing || recording) return
         val state=repository.uiState.value; val current=++generation
@@ -95,7 +120,7 @@ internal class ChatMediaController(private val native: NativeChatMedia, private 
     } }
     fun resumeConversation() { relinquished=false }
     fun handoffToViewer() { interrupt(); relinquished=true }
-    fun interrupt() { generation++; player.stop(); if(!relinquished)repository.dismissMedia(); native.interrupt(); recording=false; locked=false; preparing=false; sendRecording=false }
+    fun interrupt() { generation++; player.stop(); if(!relinquished)repository.dismissMedia(); native.interrupt(); recording=false; locked=false; preparing=false; choosingWallpaper=false; sendRecording=false }
     fun close() { player.close(); interrupt(); native.close() }
 }
 

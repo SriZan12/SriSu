@@ -5,6 +5,9 @@
 package com.srisu.srisu.features.couplechat.presentation
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.shape.CircleShape
+import org.jetbrains.compose.resources.painterResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -72,9 +75,13 @@ internal fun MessageBubble(
     avatar: (@Composable () -> Unit)? = null,
     cardContent: @Composable () -> Unit = {},
     modifier: Modifier = Modifier,
+    illustrated: Boolean = false,
+    glow: GlowKind? = null,
+    replay: () -> Unit = {},
 ) {
     val pure = MaterialTheme.chatColors.pure
-    val spark = message.content is ChatContent.Spark && !message.hidden && !message.deleted && !message.unavailable
+    val activityCard = (message.content is ChatContent.Spark || message.content is ChatContent.Plan ||
+        message.content is ChatContent.Challenge) && !message.hidden && !message.deleted && !message.unavailable
     val showMeta = !groupContinues || message.edited || message.transport != ChatTransport.SENT
     val available = !message.hidden && !message.deleted && !message.unavailable
     val attachmentMessage = (message.content as? ChatContent.Media)?.takeIf { available }
@@ -93,7 +100,7 @@ internal fun MessageBubble(
         val voiceOnly = attachmentMessage != null && attachmentMessage.items.all { it.kind == "voice" } &&
                 attachmentMessage.caption.isBlank() && attachmentMessage.quote == null &&
                 (uploadProgress == null || message.transport == ChatTransport.SENT)
-        val width = (maxWidth * if (spark) .85f else if (visualMedia) .64f else .82f).coerceAtMost(
+        val width = (maxWidth * if (activityCard) .85f else if (visualMedia) .64f else .82f).coerceAtMost(
             when {
                 attachmentMessage == null -> ChatMessageLayout.maxWidth
                 attachmentMessage.items.all { it.kind == "voice" } -> if (voiceOnly) PureChatTokens.voiceWidth else ChatMessageLayout.voiceWidth
@@ -107,13 +114,18 @@ internal fun MessageBubble(
                 Modifier.widthIn(max = width),
                 horizontalAlignment = if (own) Alignment.End else Alignment.Start
             ) {
-                val shape = if (spark) PureChatTokens.sparkShape
+                val shape = if (activityCard) PureChatTokens.sparkShape
                 else if (voiceOnly) PureChatTokens.voiceShape
                 else PureChatTokens.bubbleShape(own, grouped)
                 Surface(
                     shape = shape,
-                    color = if (spark && pure) MaterialTheme.chatColors.sparkSurface else MaterialTheme.chatColors.incoming,
-                    contentColor = if (own && !(spark && pure)) MaterialTheme.chatColors.outgoingText else MaterialTheme.chatColors.text,
+                    color = when {
+                        activityCard && pure -> MaterialTheme.chatColors.sparkSurface
+                        illustrated && pure && !own -> MaterialTheme.colorScheme.surface
+                        else -> MaterialTheme.chatColors.incoming
+                    },
+                    shadowElevation = if (illustrated) 1.dp else 0.dp,
+                    contentColor = if (own && !(activityCard && pure)) MaterialTheme.chatColors.outgoingText else MaterialTheme.chatColors.text,
                     modifier = Modifier.messageLongPress(message.id, onMenu)
                         .semantics {
                             onLongClick("Message options") { onMenu(); true }
@@ -135,11 +147,11 @@ internal fun MessageBubble(
                                 })
                         }) {
                     Column(
-                        Modifier.then(if (own && !(spark && pure)) Modifier.background(MaterialTheme.chatColors.outgoing) else Modifier)
-                            .then(if (attachmentMessage != null || spark) Modifier.width(width) else Modifier)
+                        Modifier.then(if (own && !(activityCard && pure)) Modifier.background(MaterialTheme.chatColors.outgoing) else Modifier)
+                            .then(if (attachmentMessage != null || activityCard) Modifier.width(width) else Modifier)
                             .padding(
-                                horizontal = if (visualMedia || spark) 0.dp else if (voiceOnly) 6.dp else if (attachmentMessage != null) MaterialTheme.spacing.tiny else ChatTokens.bubbleHorizontalPadding,
-                                vertical = if (visualMedia || spark) 0.dp else if (voiceOnly) 5.dp else if (attachmentMessage != null) MaterialTheme.spacing.tiny else ChatTokens.bubbleVerticalPadding
+                                horizontal = if (visualMedia || activityCard) 0.dp else if (voiceOnly) 6.dp else if (attachmentMessage != null) MaterialTheme.spacing.tiny else ChatTokens.bubbleHorizontalPadding,
+                                vertical = if (visualMedia || activityCard) 0.dp else if (voiceOnly) 5.dp else if (attachmentMessage != null) MaterialTheme.spacing.tiny else ChatTokens.bubbleVerticalPadding
                             )
                             .then(if (voiceOnly) Modifier.padding(end = 6.dp) else Modifier)
                     ) {
@@ -149,8 +161,7 @@ internal fun MessageBubble(
                             message.unavailable -> UnavailableMessage("Message unavailable on this device")
                             else -> when (val content = message.content) {
                                 is ChatContent.Moment -> { cardContent(); MessageText(content.body) }
-                                is ChatContent.Plan -> { cardContent(); MessageText(content.body) }
-                                is ChatContent.Challenge -> { cardContent(); MessageText(content.body) }
+                                is ChatContent.Plan, is ChatContent.Challenge -> cardContent()
                                 is ChatContent.Spark -> cardContent()
                                 is ChatContent.Text -> {
                                     content.quote?.let {
@@ -161,7 +172,7 @@ internal fun MessageBubble(
                                             Modifier.padding(bottom = MaterialTheme.spacing.small),
                                             onOriginal = { onOriginal(it.messageId) })
                                     }
-                                    MessageText(content.body)
+                                    MessageText(content.body, emphasis = glow == GlowKind.LOVE)
                                 }
 
                                 is ChatContent.Media -> {
@@ -223,9 +234,21 @@ internal fun MessageBubble(
                         }
                     }
                 }
-                if (showMeta) MessageMetadata(
-                    message, own, Modifier.padding(horizontal = 4.dp).padding(top = 5.dp)
-                )
+                if (showMeta || glow != null) {
+                    val backing = if (illustrated) Modifier.background(
+                        MaterialTheme.colorScheme.surface.copy(alpha = .94f), MaterialTheme.shapes.large
+                    ).padding(horizontal = 8.dp, vertical = 2.dp) else Modifier
+                    FlowRow(Modifier.padding(horizontal = 4.dp).padding(top = 5.dp).then(backing),
+                        verticalArrangement = Arrangement.Center) {
+                        MessageMetadata(message, own, Modifier.align(Alignment.CenterVertically))
+                        if (glow != null) Row(Modifier.heightIn(min = 40.dp).clickable(role = Role.Button, onClick = replay)
+                            .padding(horizontal = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Image(painterResource(glow.art), null, Modifier.size(15.dp))
+                            Text(if (glow == GlowKind.LOVE) "Replay hearts" else "Replay",
+                                Modifier.padding(start = 4.dp), style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+                }
                 if (available && message.reactions.isNotEmpty()) FlowRow(
                     Modifier.padding(top = MaterialTheme.spacing.tiny),
                     horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.tiny)
@@ -274,7 +297,7 @@ internal fun MessageBubble(
 }
 
 @Composable
-private fun MessageText(body: String) {
+private fun MessageText(body: String, emphasis: Boolean = false) {
     val linkStyle = SpanStyle(
         color = if (MaterialTheme.chatColors.pure) LocalContentColor.current else MaterialTheme.colorScheme.secondary,
         textDecoration = TextDecoration.Underline
@@ -292,7 +315,7 @@ private fun MessageText(body: String) {
             }
         }
     }
-    Text(text, style = MaterialTheme.typography.bodyLarge)
+    Text(text, style = if (emphasis) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge)
 }
 
 @Composable

@@ -5,10 +5,13 @@ import com.srisu.srisu.core.identity.partnerDisplayName
 
 import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material.icons.outlined.CalendarMonth
-import com.srisu.srisu.theme.planner
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import srisu.composeapp.generated.resources.glow_pair
 import androidx.compose.material.icons.outlined.NorthEast
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -82,6 +85,7 @@ import androidx.compose.material.icons.outlined.AutoAwesome
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun SecureChatScreen(viewModel: SecureChatViewModel, onBack: () -> Unit,
+    onReschedule: (Long)->Unit = {},
     onOpenPlans: (Long?)->Unit = {},
     onOpenChallenges: (String?)->Unit = {},
     onOpenSparks: (String?)->Unit = {},
@@ -97,12 +101,22 @@ fun SecureChatScreen(viewModel: SecureChatViewModel, onBack: () -> Unit,
     val ui = rawUi.copy(partnerName = partner?.name ?: rawUi.partnerName)
     val availability = state?.availability ?: MatrixChatAvailability.Loading
     val ready = availability is MatrixChatAvailability.Ready
-    var appearance by rememberSaveable { mutableStateOf(false) }
+    val prefs by viewModel.glow.collectAsState()
+    val photo by viewModel.wallpaperPhoto.collectAsState()
+    var focusRequest by remember(ui.accountId, ui.roomId) { mutableIntStateOf(0) }
+    var page by remember(ui.accountId, ui.roomId) { mutableStateOf<GlowPage?>(null) }
+    var activityId by remember(ui.accountId, ui.roomId) { mutableStateOf<String?>(null) }
+    val activity = activityId?.let { id ->
+        state?.messages?.firstOrNull { it.id == id && !it.deleted && !it.unavailable }
+    }
+    val appearance = page != null || activity != null
+    val illustrated = prefs.paper != ChatPaper.PURE && ready
     var attachments by remember { mutableStateOf(false) }
     var selected by remember(ui.accountId, ui.roomId) { mutableStateOf<String?>(null) }
     var deleting by remember(ui.accountId, ui.roomId) { mutableStateOf<String?>(null) }
     var jump by rememberSaveable { mutableStateOf(initialMessageId) }
     val draftOffer by viewModel.draftOffer.collectAsState()
+    val scope = rememberCoroutineScope()
     val media = rememberChatMediaController(viewModel)
     val copy = rememberCopyPrivateText()
     val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
@@ -120,11 +134,20 @@ fun SecureChatScreen(viewModel: SecureChatViewModel, onBack: () -> Unit,
                     TextButton(onClick = { viewModel.resolveDraftOffer(true) }) { Text("Replace") }
                 } })
             Box(Modifier.fillMaxSize()) {
-                Scaffold(topBar = { ChatHeader(partner, availability, { if (edit != null) viewModel.cancelEdit() else onBack() }, presence = state?.partnerPresence ?: com.srisu.srisu.features.chat.matrix.MatrixPartnerPresence.UNKNOWN) { viewModel.stopTyping(); keyboard?.hide(); appearance = true } },
+                Scaffold(topBar = {
+                    ChatHeader(partner, availability, { if (edit != null) viewModel.cancelEdit() else onBack() },
+                        presence = state?.partnerPresence ?: com.srisu.srisu.features.chat.matrix.MatrixPartnerPresence.UNKNOWN,
+                        wallpaper = prefs.takeIf { illustrated }) {
+                        viewModel.stopTyping()
+                        keyboard?.hide()
+                        page = if (ready) GlowPage.CHAT else GlowPage.THEME
+                    }
+                },
                     containerColor = MaterialTheme.colorScheme.background) { padding ->
                     Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
                         (availability as? MatrixChatAvailability.Offline)?.let { ChatOfflineBanner(it.message, viewModel::retry) }
                         Box(Modifier.weight(1f).fillMaxWidth()) {
+                            if (illustrated) ChatWallpaper(prefs.paper, prefs.strength, photo, Modifier.matchParentSize())
                             when {
                                 availability is MatrixChatAvailability.Error -> ChatStatusState(
                                     stringResource(Res.string.chat_secure_error_title), availability.message,
@@ -134,8 +157,19 @@ fun SecureChatScreen(viewModel: SecureChatViewModel, onBack: () -> Unit,
                                     vector = Icons.Filled.Lock, modifier = Modifier.fillMaxSize())
                                 availability is MatrixChatAvailability.Loading -> ChatLoadingState(Modifier.fillMaxSize())
                                 state?.messages.isNullOrEmpty() && state?.partnerTyping != true -> ConversationEmpty(true, {}, viewModel::updateMessageInput, Modifier.fillMaxSize(), composing = ui.draft.isNotBlank())
-                                else -> ChatTimelineList(state!!.messages, viewModel, ui, media, partner, partnerTyping = ready && state?.partnerTyping == true,
-                                    onOpenPlans = onOpenPlans, onOpenChallenges = onOpenChallenges, onOpenSparks = onOpenSparks, onOpenMoment = onOpenMoment, onMenu = { selected = it }, jump = jump, onJump = { jump = it },
+                                else -> ChatTimelineList(state!!.messages, viewModel, ui, media, partner, prefs, illustrated,
+                                    canHug = ready && !media.recording && !media.preparing && edit == null && ui.draft.isBlank() &&
+                                        ui.reply == null && ui.mediaDraft == null && momentReply == null && state?.sending != true,
+                                    partnerTyping = ready && state?.partnerTyping == true,
+                                    inspect = { id ->
+                                        if (!ready || media.recording || edit != null) viewModel.mediaError("Finish editing or reconnect to open this activity.")
+                                        else {
+                                            viewModel.stopTyping()
+                                            keyboard?.hide()
+                                            activityId = id
+                                        }
+                                    },
+                                    onOpenSparks = onOpenSparks, onOpenMoment = onOpenMoment, onMenu = { selected = it }, jump = jump, onJump = { jump = it },
                                     onMedia = { id -> keyboard?.hide(); media.handoffToViewer(); viewModel.coverWithMedia(); onOpenMedia(id, false) })
                             }
                         }
@@ -159,7 +193,7 @@ fun SecureChatScreen(viewModel: SecureChatViewModel, onBack: () -> Unit,
                         }
                         edit?.error?.let { Text(it, Modifier.padding(horizontal = MaterialTheme.spacing.gutter), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                         val composerUi = if (edit != null) ui.copy(draft = edit!!.text, reply = null, mediaDraft = null) else ui
-                        ConversationComposer(composerUi, inputEnabled = selected == null && !appearance && !attachments && edit?.saving != true,
+                        ConversationComposer(composerUi, focusRequest = focusRequest, inputEnabled = selected == null && !appearance && !attachments && edit?.saving != true,
                             editId = edit?.id, onCancelEdit = viewModel::cancelEdit,
                             busy = !ready || media.preparing || state?.sending == true || edit?.saving == true, recording = media.recording,
                             onDraft = { if (edit != null) viewModel.updateEdit(it) else viewModel.updateMessageInput(it) },
@@ -167,7 +201,7 @@ fun SecureChatScreen(viewModel: SecureChatViewModel, onBack: () -> Unit,
                             onAttach = { viewModel.stopTyping(); keyboard?.hide(); attachments = true }, onCancelReply = { viewModel.setReply(null) },
                             voice = { VoiceRecordControl(media, ready && !media.preparing) }, onFocusChanged = viewModel::composerFocusChanged) {
                             if (media.recording) RecordingPanel(media)
-                            if (media.preparing) { Text("Preparing attachment…", style = MaterialTheme.typography.bodySmall); LinearProgressIndicator(Modifier.fillMaxWidth()) }
+                            if (media.preparing) { Text(if (media.choosingWallpaper) "Preparing wallpaper…" else "Preparing attachment…", style = MaterialTheme.typography.bodySmall); LinearProgressIndicator(Modifier.fillMaxWidth()) }
                             if (edit == null) MediaDraftPreview(ui, viewModel, media) { id, _ ->
                                 keyboard?.hide(); media.handoffToViewer(); viewModel.coverWithMedia(); onOpenMedia(id, true)
                             }
@@ -176,16 +210,81 @@ fun SecureChatScreen(viewModel: SecureChatViewModel, onBack: () -> Unit,
                 }
                 RomanticMessageOverlay(viewModel.romanticEffects, ui.accountId, ui.roomId,
                     ready && !appearance && !attachments && selected == null && !media.recording,
-                    Modifier.matchParentSize().imePadding().safeDrawingPadding())
+                    Modifier.matchParentSize().imePadding().safeDrawingPadding(), mode = prefs.mode)
+            }
+        }
+    }
+    LaunchedEffect(ready, activity) {
+        if (!ready || activity == null) activityId = null
+    }
+    if (ready && activity != null && ui.roomId != null && ui.accountId != null) {
+        PrivateChatClipboard {
+            SriSuChatTheme(ChatThemePreset.fromId(ui.preferences.chatTheme)) {
+                ChatActivitySheet(activity, ui.roomId, ui.accountId, partner?.name ?: "Your partner", state?.messages.orEmpty(),
+                    prefs.mode, close = { activityId = null },
+                    canDiscuss = ui.reply == null && momentReply == null && ui.mediaDraft == null,
+                    hasDraft = ui.draft.isNotBlank(),
+                    discuss = { text ->
+                        activityId = null
+                        viewModel.setReply(activity.id)
+                        if (text != null) viewModel.usePhrase(text)
+                    },
+                    full = {
+                        activityId = null
+                        when {
+                            activity.sparkReference != null -> onOpenSparks(activity.sparkReference.id)
+                            activity.planReference != null -> onOpenPlans(activity.planReference.id)
+                            activity.challengeReference != null -> onOpenChallenges(activity.challengeReference.id)
+                        }
+                    },
+                    reschedule = { activityId = null; onReschedule(it) })
             }
         }
     }
     LaunchedEffect(media.recording) { if (media.recording) viewModel.stopTyping() }
-    if (appearance) ChatAppearanceSheet(ui.preferences.chatTheme, { viewModel.chatTheme(it); appearance = false }, { appearance = false })
-    if (attachments) SriSuChatTheme(ChatThemePreset.fromId(ui.preferences.chatTheme)) {
-        ChatAttachmentSheet(media, { attachments = false }, { onOpenSparks(null) }, { onOpenChallenges(null) }, { onOpenPlans(null) })
+    if (page == GlowPage.THEME) ChatAppearanceSheet(ui.preferences.chatTheme, { viewModel.chatTheme(it); page = null }, { page = null })
+    LaunchedEffect(ready) { if (!ready && page != GlowPage.THEME) page = null }
+    page?.takeIf { ready && it != GlowPage.THEME }?.let { current ->
+        PrivateChatClipboard {
+            SriSuChatTheme(ChatThemePreset.fromId(ui.preferences.chatTheme)) {
+                GlowSheet(current, prefs, photo, { page = it }, viewModel::changeGlow, media::pickWallpaper,
+                    { viewModel.setWallpaperPhoto(null) },
+                    replay = { kind ->
+                        scope.launch { viewModel.previewEffect(kind) }
+                    },
+                    use = { viewModel.usePhrase(it); focusRequest++ },
+                    canUse = ui.draft.isBlank() && edit == null && ui.mediaDraft == null && !media.recording && !media.preparing,
+                    partner = {
+                        if (partner != null) Row(Modifier.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            PartnerAvatar(partner, 42.dp, MaterialTheme.typography.bodyMedium)
+                            Text(partner.name, Modifier.padding(start = 12.dp), style = MaterialTheme.typography.titleMedium)
+                        }
+                    },
+                    activities = {
+                        val available = state?.messages.orEmpty().filterNot {
+                            it.deleted || it.unavailable || it.delivery != com.srisu.srisu.features.chat.matrix.MatrixMessageDelivery.SENT
+                        }
+                        val spark = available.lastOrNull { it.sparkReference != null }
+                        val plan = available.lastOrNull { it.planReference != null }
+                        val challenge = available.lastOrNull { it.challengeReference != null }
+                        fun openCard(card: MatrixChatMessage?, browse: () -> Unit) {
+                            page = null
+                            if (card == null || edit != null || media.recording) browse() else activityId = card.id
+                        }
+                        GlowRow(Icons.Outlined.AutoAwesome, "A little Spark") { openCard(spark) { onOpenSparks(null) } }
+                        GlowRow(Icons.Outlined.CalendarMonth, "Plans") { openCard(plan) { onOpenPlans(null) } }
+                        GlowRow(Icons.Outlined.WbSunny, "Challenges") { openCard(challenge) { onOpenChallenges(null) } }
+                        available.lastOrNull { it.momentReference != null }?.momentReference?.let {
+                            MomentChatReference(it, viewModel) { ref -> page = null; onOpenMoment(ref) }
+                        }
+                    })
+            }
+        }
     }
-    val message = ui.messages.firstOrNull { it.id == selected }
+    if (attachments) SriSuChatTheme(ChatThemePreset.fromId(ui.preferences.chatTheme)) {
+        ChatAttachmentSheet(media, { attachments = false }, { onOpenSparks(null) }, { onOpenChallenges(null) }, { onOpenPlans(null) }, onEffects = { page = GlowPage.EFFECTS })
+    }
+    val message = selected?.let { id -> ui.messages.firstOrNull { it.id == id } }
     LaunchedEffect(selected) { if (selected != null) { viewModel.stopTyping(); focusManager.clearFocus(force = true); keyboard?.hide() } }
     SriSuChatTheme(ChatThemePreset.fromId(ui.preferences.chatTheme)) {
         if (message != null) ChatMessageActionsSheet(message, ui.accountId, ready,
@@ -206,10 +305,8 @@ fun SecureChatScreen(viewModel: SecureChatViewModel, onBack: () -> Unit,
 @Composable
 private fun ChatTimelineList(messages: List<MatrixChatMessage>, viewModel: SecureChatViewModel,
     ui: ConversationState, media: ChatMediaController, partner: com.srisu.srisu.features.chat.matrix.ChatPartnerIdentity?,
-    partnerTyping: Boolean,
-    onOpenPlans: (Long?)->Unit = {},
-    onOpenChallenges: (String?)->Unit = {},
-    onOpenSparks: (String?)->Unit = {},
+    prefs: GlowPrefs, illustrated: Boolean, canHug: Boolean, partnerTyping: Boolean,
+    inspect: (String) -> Unit, onOpenSparks: (String?)->Unit,
     onOpenMoment: (com.srisu.srisu.features.moments.data.MomentReference)->Unit, onMenu: (String) -> Unit, jump: String?, onJump: (String?) -> Unit, onMedia: (String) -> Unit) {
     val timeZone = remember { TimeZone.currentSystemDefault() }
     // Newest first, rendered bottom-up: the conversation anchors to the composer like other messengers.
@@ -288,40 +385,60 @@ private fun ChatTimelineList(messages: List<MatrixChatMessage>, viewModel: Secur
                             ChatDayLabel.TODAY -> stringResource(Res.string.chat_secure_today)
                             ChatDayLabel.YESTERDAY -> stringResource(Res.string.chat_secure_yesterday)
                             ChatDayLabel.DATE -> remember(item.date, today) { formatChatDate(item.date, today) }
-                        },
+                        }, illustrated,
                     )
                     is ChatTimelineItem.Message -> {
                         val display = displayMessages[item.message.id]
                         if (display != null) {
                             if (item.message.attachment?.kind in setOf("photo", "video")) LaunchedEffect(item.message.id, item.message.delivery, ui.security) { viewModel.loadThumbnail(item.message.id) }
-                            MessageBubble(display, item.message.mine, partner?.name ?: "Your partner", ui.accountId,
-                                item.joinsPrevious, cardContent = {
-                                    item.message.planReference?.let { reference ->
-                                        TextButton(onClick = { onOpenPlans(reference.id) }, colors = ButtonDefaults.textButtonColors(contentColor = if (MaterialTheme.chatColors.pure) LocalContentColor.current else MaterialTheme.colorScheme.primary)) {
-                                            Icon(Icons.Outlined.CalendarMonth, null, tint = if (MaterialTheme.chatColors.pure) LocalContentColor.current else MaterialTheme.colorScheme.planner)
-                                            Spacer(Modifier.width(MaterialTheme.spacing.small)); Text("Open Plan")
+                            val glow = remember(item.message, prefs) { item.message.glow(prefs) }
+                            Column {
+                                MessageBubble(display, item.message.mine, partner?.name ?: "Your partner", ui.accountId,
+                                    item.joinsPrevious, cardContent = {
+                                        item.message.planReference?.let {
+                                            Column(Modifier.fillMaxWidth().clickable { inspect(display.id) }) {
+                                                DateTicket(item.message.body.removePrefix("An invitation for us: "), "An invitation for us")
+                                                Text("View date →", Modifier.padding(14.dp), style = MaterialTheme.typography.labelLarge)
+                                            }
+                                        }
+                                        item.message.challengeReference?.let {
+                                            Row(Modifier.fillMaxWidth().clickable { inspect(display.id) }.padding(14.dp),
+                                                verticalAlignment = Alignment.CenterVertically) {
+                                                Icon(Icons.Outlined.WbSunny, null, Modifier.size(26.dp))
+                                                Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+                                                    Text("Challenge", style = MaterialTheme.typography.labelSmall)
+                                                    Text(item.message.body.removePrefix("An invitation for us: "), style = MaterialTheme.typography.titleMedium)
+                                                }
+                                                Icon(PureChatIcons.Open, null, Modifier.size(16.dp))
+                                            }
+                                        }
+                                        item.message.sparkReference?.let { reference ->
+                                            PureSparkCard(item.message.body, { inspect(display.id) }) { onOpenSparks(reference.id) }
+                                        }
+                                        item.message.momentReference?.let { reference ->
+                                            MomentChatReference(reference,viewModel,onOpenMoment)
+                                        }
+                                    }, onMenu = { onMenu(display.id) }, onReply = { if (item.message.delivery == com.srisu.srisu.features.chat.matrix.MatrixMessageDelivery.SENT) viewModel.setReply(display.id) },
+                                    onOriginal = { onJump(it) }, onRetry = { item.message.retryTransactionId?.let(viewModel::retryMessage) },
+                                    onMedia = { onMedia(display.id) }, uploadProgress = item.message.uploadProgress, offlineMedia = emptySet(),
+                                    groupContinues = item.joinsNext, mediaRequest = ui.mediaRequest, mediaLoading = ui.mediaLoading, mediaError = ui.mediaRequestError,
+                                    modifier = chatMessageEntrance(motionEnabled), illustrated = illustrated,
+                                    glow = glow, replay = { if (glow != null) viewModel.replay(display.id, glow) },
+                                    avatar = partner?.let { { PartnerAvatar(it, ChatMessageLayout.avatarSize, MaterialTheme.typography.bodySmall) } },
+                                    voiceContent = { voice, modifier -> InlineVoiceMessage(display.id, voice, media,
+                                        ui.mediaLoading && ui.mediaRequest?.messageId == display.id, ui.mediaRequestError.takeIf { ui.mediaRequest?.messageId == display.id }, modifier) })
+                                if (canHug && glow == GlowKind.LOVE && !item.message.mine && item.message.id == messages.lastOrNull()?.id) {
+                                    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Image(painterResource(Res.drawable.glow_pair), null, Modifier.width(116.dp))
+                                        Surface(onClick = viewModel::sendHug, shape = CircleShape, color = MaterialTheme.colorScheme.surface) {
+                                            Row(Modifier.padding(horizontal = 16.dp).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                Image(painterResource(GlowKind.LOVE.art), null, Modifier.size(18.dp))
+                                                Text("Send a hug", Modifier.padding(start = 6.dp), style = MaterialTheme.typography.labelLarge)
+                                            }
                                         }
                                     }
-                                    item.message.challengeReference?.let { reference ->
-                                        TextButton(onClick = { onOpenChallenges(reference.id) }, colors = ButtonDefaults.textButtonColors(contentColor = if (MaterialTheme.chatColors.pure) LocalContentColor.current else MaterialTheme.colorScheme.primary)) {
-                                            Icon(Icons.Outlined.WbSunny, null, tint = if (MaterialTheme.chatColors.pure) LocalContentColor.current else MaterialTheme.colorScheme.reminder)
-                                            Spacer(Modifier.width(MaterialTheme.spacing.small)); Text("Open Challenge")
-                                        }
-                                    }
-                                    item.message.sparkReference?.let { reference ->
-                                        PureSparkCard(item.message.body) { onOpenSparks(reference.id) }
-                                    }
-                                    item.message.momentReference?.let { reference ->
-                                        MomentChatReference(reference,viewModel,onOpenMoment)
-                                    }
-                                }, onMenu = { onMenu(display.id) }, onReply = { if (item.message.delivery == com.srisu.srisu.features.chat.matrix.MatrixMessageDelivery.SENT) viewModel.setReply(display.id) },
-                                onOriginal = { onJump(it) }, onRetry = { item.message.retryTransactionId?.let(viewModel::retryMessage) },
-                                onMedia = { onMedia(display.id) }, uploadProgress = item.message.uploadProgress, offlineMedia = emptySet(),
-                                groupContinues = item.joinsNext, mediaRequest = ui.mediaRequest, mediaLoading = ui.mediaLoading, mediaError = ui.mediaRequestError,
-                                modifier = chatMessageEntrance(motionEnabled),
-                                avatar = partner?.let { { PartnerAvatar(it, ChatMessageLayout.avatarSize, MaterialTheme.typography.bodySmall) } },
-                                voiceContent = { voice, modifier -> InlineVoiceMessage(display.id, voice, media,
-                                    ui.mediaLoading && ui.mediaRequest?.messageId == display.id, ui.mediaRequestError.takeIf { ui.mediaRequest?.messageId == display.id }, modifier) })
+                                }
+                            }
                         }
                     }
                 }
@@ -357,17 +474,19 @@ private fun LazyListState.isNearLatest(thresholdPx: Int): Boolean =
 }
 
 /** The encrypted Matrix body is the real question; answer state is resolved by the existing Spark destination. */
-@Composable private fun PureSparkCard(question: String, onOpen: () -> Unit) {
+@Composable private fun PureSparkCard(question: String, inspect: () -> Unit, onOpen: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Icon(Icons.Outlined.AutoAwesome, null, Modifier.size(15.dp), tint = MaterialTheme.chatColors.sparkInk)
             Text("A little Spark", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.chatColors.sparkInk)
         }
-        Text(question, Modifier.padding(top = 8.dp, bottom = 11.dp), style = pureChatSerif())
-        Row(Modifier.fillMaxWidth().heightIn(min = 32.dp).clickable(onClickLabel = "Open Spark", onClick = onOpen),
-            horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Open Spark", style = pureChatFooter(MaterialTheme.typography.bodySmall), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Icon(PureChatIcons.Open, null, Modifier.size(15.dp), tint = MaterialTheme.chatColors.metadata)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(question, Modifier.weight(1f).padding(top = 8.dp, bottom = 11.dp), style = pureChatSerif())
+            Image(painterResource(Res.drawable.glow_pair), null, Modifier.width(70.dp))
+        }
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            TextButton(onClick = onOpen) { Text("Open Spark", style = pureChatFooter(MaterialTheme.typography.bodySmall)) }
+            Button(onClick = inspect) { Text("Answer") }
         }
     }
 }

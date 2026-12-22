@@ -4,6 +4,8 @@ import com.srisu.srisu.core.identity.displayInitial
 
 import com.srisu.srisu.components.NavigationBackButton
 import androidx.compose.foundation.background
+import com.srisu.srisu.features.couplechat.presentation.GlowPrefs
+import com.srisu.srisu.features.couplechat.presentation.skyColor
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import com.srisu.srisu.theme.*
@@ -105,6 +107,7 @@ internal fun ChatHeader(
     availability: MatrixChatAvailability,
     onBack: () -> Unit,
     presence: MatrixPartnerPresence = MatrixPartnerPresence.UNKNOWN,
+    wallpaper: GlowPrefs? = null,
     onAppearance: (() -> Unit)? = null,
 ) {
     val status = if (availability !is MatrixChatAvailability.Ready) MatrixPartnerPresence.UNKNOWN else presence
@@ -114,7 +117,8 @@ internal fun ChatHeader(
         MatrixPartnerPresence.AWAY -> Res.string.chat_partner_away
         MatrixPartnerPresence.UNKNOWN -> Res.string.chat_partner_status_unavailable
     }
-    Surface(color = MaterialTheme.colorScheme.surface) {
+    val headerColor = wallpaper?.paper?.skyColor(wallpaper.strength * .62f) ?: MaterialTheme.colorScheme.surface
+    Surface(color = headerColor) {
         Row(Modifier.fillMaxWidth().statusBarsPadding()
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
             .padding(start = 10.dp, end = 10.dp, top = 12.dp, bottom = 14.dp),
@@ -349,7 +353,7 @@ internal fun ChatOfflineBanner(message: String, onRetry: () -> Unit) {
 }
 
 @Composable
-internal fun ChatDayHeader(label: String) {
+internal fun ChatDayHeader(label: String, illustrated: Boolean = false) {
     Box(
         Modifier.fillMaxWidth().padding(top = 21.dp, bottom = 5.dp),
         contentAlignment = Alignment.Center,
@@ -358,7 +362,9 @@ internal fun ChatDayHeader(label: String) {
             label,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.semantics { heading() },
+            modifier = Modifier.semantics { heading() }.then(if (illustrated)
+                Modifier.background(MaterialTheme.colorScheme.surface.copy(alpha = .9f), androidx.compose.foundation.shape.CircleShape)
+                    .padding(horizontal = 13.dp, vertical = 4.dp) else Modifier),
         )
     }
 }

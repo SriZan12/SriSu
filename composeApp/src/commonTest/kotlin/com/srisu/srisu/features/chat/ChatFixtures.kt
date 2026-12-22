@@ -80,6 +80,14 @@ object ChatFixtures {
         },
     )
 
+    fun afterglow() = ready(listOf(
+        message("a", "Found this in my camera roll", false, 1),
+        message("b", "The day we missed the bus?", true, 2),
+        message("c", "You mean the day we let it go by.", false, 3),
+        message("d", "Twice. 🤍", true, 4),
+        message("e", "I love you ❤️", false, 5),
+    )).copy(accountId = 1)
+
     fun conversationMessages() = listOf(
         message("e1", "Morning! Did you sleep okay?", mine = false, minutes = 0),
         message("e2", "I had the strangest dream about our trip 😄", mine = false, minutes = 1),

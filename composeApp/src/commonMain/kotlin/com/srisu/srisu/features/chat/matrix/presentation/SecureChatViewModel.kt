@@ -90,6 +90,55 @@ class SecureChatViewModel(
     }.stateIn(viewModelScope, SharingStarted.Eagerly, ConversationState())
     private val effects = MutableSharedFlow<RomanticEffect>(extraBufferCapacity = 1, onBufferOverflow = kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST)
     internal val romanticEffects = effects.asSharedFlow()
+    private val glowState = MutableStateFlow(GlowPrefs())
+    internal val glow = glowState.asStateFlow()
+    private val photoState = MutableStateFlow<androidx.compose.ui.graphics.ImageBitmap?>(null)
+    internal val wallpaperPhoto = photoState.asStateFlow()
+
+    // The personal photo never leaves memory. Revert to Pure on reopening.
+    internal fun setWallpaperPhoto(photo: androidx.compose.ui.graphics.ImageBitmap?) {
+        photoState.value = photo
+        val current = glow.value
+        if (photo != null || current.paper == ChatPaper.PHOTO)
+            changeGlow(current.copy(paper = if (photo == null) ChatPaper.PURE else ChatPaper.PHOTO))
+    }
+
+    internal fun changeGlow(value: GlowPrefs) {
+        val key = savedScope ?: return
+        if (sessions != null && sessions.stamp() != savedStamp) return
+        glowState.value = value
+        val stored = if (value.paper == ChatPaper.PHOTO) value.copy(paper = ChatPaper.PURE) else value
+        runCatching { storage?.saveSession(Json.encodeToString(GlowPrefs.serializer(), stored), "afterglow:$key") }
+            .onFailure { mediaError("Couldn’t save chat appearance on this device.") }
+    }
+
+    internal fun replay(id: String, kind: GlowKind, manual: Boolean = true) {
+        val room = _state.value ?: return
+        if (room.availability !is MatrixChatAvailability.Ready || glow.value.mode == GlowMode.Off) return
+        effects.tryEmit(RomanticEffect(room.accountId ?: return, room.roomId, id, RomanticIntensity.DEEP, kind, manual))
+    }
+
+    // A sheet hides the animation observer. Only a user-initiated preview may wait for it.
+    internal suspend fun previewEffect(kind: GlowKind) {
+        val operation = roomOperation
+        kotlinx.coroutines.withTimeoutOrNull(1000L) {
+            effects.subscriptionCount.first { it > 0 }
+            if (roomOperation == operation) replay("preview", kind)
+        }
+    }
+
+    internal fun usePhrase(text: String) {
+        if (_edit.value == null && _draftOffer.value == null && _messageInput.value.isBlank()) updateMessageInput(text)
+    }
+
+    internal fun sendHug() {
+        if (_edit.value != null || prepared != null || pendingMoment.value != null || local.value.reply != null ||
+            _messageInput.value.isNotBlank() || sendJob?.isActive == true ||
+            _state.value?.availability !is MatrixChatAvailability.Ready) return
+        updateMessageInput("Sending you a hug 🤍")
+        sendMessage()
+    }
+
     private var arrivals = RomanticArrivalTracker()
     private val thumbnailJobs = mutableMapOf<String, Job>()
     private var mediaJob: Job? = null
@@ -200,8 +249,12 @@ class SecureChatViewModel(
     private fun restoreUi(room: MatrixChatRoomState) {
         val key = room.accountId?.let { "chat-ui-v1:$it:${room.roomId}" } ?: return
         if (savedScope == key) return
+        photoState.value = null
         savedScope = key
         savedStamp = sessions?.stamp()
+        glowState.value = runCatching {
+            storage?.getSession("afterglow:$key")?.let { Json.decodeFromString(GlowPrefs.serializer(), it) }
+        }.getOrNull() ?: GlowPrefs()
         val saved = runCatching { storage?.getSession(key)?.let { Json.decodeFromString<SavedUi>(it) } }.getOrNull() ?: SavedUi()
         if (!editedDuringOpening) _messageInput.value = saved.draft
         if(routeMoment==null || routeMoment?.publicShare==true) pendingMoment.value=saved.moment
@@ -219,7 +272,11 @@ class SecureChatViewModel(
     fun setReply(id: String?) {
         if(id!=null) pendingMoment.value=null
         local.update { ui -> ui.copy(reply = id?.let { target -> uiState.value.messages.firstOrNull { it.id == target }?.let { message ->
-            ChatQuote(target, message.authorId, when(val content = message.content) { is ChatContent.Text -> content.body; is ChatContent.Media -> content.caption.ifBlank { content.items.first().kind }; else -> "Message" })
+            ChatQuote(target, message.authorId, when(val content = message.content) { is ChatContent.Text -> content.body; is ChatContent.Media -> content.caption.ifBlank { content.items.first().kind }
+                is ChatContent.Spark -> content.body
+                is ChatContent.Plan -> content.body
+                is ChatContent.Challenge -> content.body
+                else -> "Message" })
         } }) }; saveUi()
     }
     fun prepareAttachments(items: List<PreparedChatMedia>, sendWhenReady: Boolean = false) {
@@ -277,7 +334,14 @@ class SecureChatViewModel(
         thumbnailJobs[id] = job
         job.start()
     }
-    fun react(id: String, emoji: String?) = richAction { repository.react(it, id, emoji) }
+    fun react(id: String, emoji: String?) {
+        val operation = roomOperation
+        richAction { room ->
+            repository.react(room, id, emoji).onSuccess {
+                if (operation == roomOperation && emoji == "❤️") replay(id, GlowKind.LOVE, manual = false)
+            }
+        }
+    }
     fun deleteMessage(id: String) {
         val room = roomId ?: return
         val operation = roomOperation
@@ -301,6 +365,7 @@ class SecureChatViewModel(
         saveUi()
         dismissMedia()
         thumbnailJobs.values.forEach { it.cancel() }; thumbnailJobs.clear(); thumbnails.clear()
+        photoState.value = null; glowState.value = GlowPrefs()
         prepared = null; savedScope = null; arrivals = RomanticArrivalTracker(); local.value = ConversationState()
         _edit.value = null; deletingIds.clear()
         val operation = ++roomOperation
@@ -331,7 +396,7 @@ class SecureChatViewModel(
                         it.availability !is MatrixChatAvailability.Ready) dismissMedia()
                     if (_edit.value?.id in unavailable) { _edit.value = null; mediaError("This message is no longer available to edit.") }
                     local.update { ui -> ui.copy(offlineMedia = thumbnails.keys.toSet()) }
-                    arrivals.accept(it).lastOrNull()?.let(effects::tryEmit)
+                    arrivals.accept(it, glow.value).lastOrNull()?.let(effects::tryEmit)
                 }
             }
         }
@@ -440,6 +505,7 @@ class SecureChatViewModel(
     fun closeRoom() {
         saveUi(); dismissMedia(); _draftOffer.value = null; routeDraft = null; momentReferences.clear(); pendingMoment.value=null; routeMoment=null
         thumbnailJobs.values.forEach { it.cancel() }; thumbnailJobs.clear(); thumbnails.clear()
+        photoState.value = null; glowState.value = GlowPrefs()
         prepared = null; savedScope = null; local.value = ConversationState()
         _edit.value = null; deletingIds.clear()
         roomOperation += 1

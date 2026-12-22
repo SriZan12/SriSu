@@ -45,6 +45,7 @@ internal fun ChatAttachmentSheet(
     onSpark: (() -> Unit)? = null,
     onChallenge: (() -> Unit)? = null,
     onPlan: (() -> Unit)? = null,
+    onEffects: (() -> Unit)? = null,
 ) {
     // Keep native pickers, permission handling and draft recording on their existing paths.
     val media = listOf(
@@ -127,6 +128,7 @@ internal fun ChatAttachmentSheet(
                                     Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, Modifier.size(17.dp), tint = colors.metadata)
                                 }
                             }
+                            if (onEffects != null) LoveEffectsShortcut { onDismiss(); onEffects() }
                         }
                     }
                 }
