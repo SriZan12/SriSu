@@ -1,6 +1,12 @@
 package com.srisu.srisu.home
 
 import android.graphics.Bitmap
+import android.view.ViewGroup
+import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.compose.ui.graphics.toArgb
+import com.srisu.srisu.theme.BetweenUs
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
@@ -52,24 +58,79 @@ class HomeRenderTest {
         compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(label))
         return compose.onNodeWithText(label)
     }
-    private fun capture(name: String) {
+    private fun capture(name: String, verify: (Bitmap) -> Unit = {}) {
         compose.waitForIdle()
         val output = File("build/reports/home/$name.png").apply { parentFile?.mkdirs() }
         compose.runOnIdle {
             val view = compose.activity.window.decorView
             val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
-            view.draw(android.graphics.Canvas(bitmap))
-            output.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }; bitmap.recycle()
+            try {
+                view.draw(android.graphics.Canvas(bitmap))
+                output.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                verify(bitmap)
+            } finally {
+                bitmap.recycle()
+            }
         }
     }
     @Test fun sparkHeroAndMomentsHaveIndependentDestinations() {
         render("spark")
         compose.onNodeWithText("You & Aatithi").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Add a Moment").performClick()
+        scroll("Add Moment").performClick()
         scroll("Answer to reveal").performClick()
-        scroll("Day 248").performClick()
+        compose.onNodeWithText("Day 248 together").performClick()
         assertEquals(listOf("create:10", "question:11111111-1111-4111-8111-111111111111", "profile"), events)
-        scroll("Your story so far"); capture("spark-bottom")
+        scroll("Our story so far"); capture("spark-bottom")
+    }
+    @Test fun moonGardenSkyContinuesBehindStatusIcons() {
+        render("spark")
+        repeat(2) { compose.onNodeWithContentDescription("Next wallpaper").performClick() }
+        compose.onNodeWithContentDescription("Moon garden").assertExists()
+        val title = compose.onNodeWithText("You & Aatithi")
+        val before = title.fetchSemanticsNode().boundsInRoot.top
+        compose.runOnIdle {
+            val content = compose.activity.findViewById<ViewGroup>(android.R.id.content)
+            ViewCompat.dispatchApplyWindowInsets(content.getChildAt(0), WindowInsetsCompat.Builder()
+                .setInsets(WindowInsetsCompat.Type.statusBars(), Insets.of(0, 96, 0, 0)).build())
+        }
+        compose.waitForIdle()
+        check(title.fetchSemanticsNode().boundsInRoot.top > before)
+        capture("moon-garden") { bitmap ->
+            assertEquals(BetweenUs.sky(2, dark = false).toArgb(), bitmap.getPixel(8, 8))
+            assertEquals(bitmap.getPixel(8, 104), bitmap.getPixel(8, 8))
+        }
+    }
+
+    @Test fun wallpaperTimerLeavesTheSelectedNoteAloneAndDragPauses() {
+        render("message")
+        compose.onNodeWithTag("home-notes").performTouchInput { swipeLeft() }
+        compose.onNodeWithText("Moment").assertIsSelected()
+        compose.mainClock.advanceTimeBy(9_000)
+        compose.onNodeWithContentDescription("Alpine morning").assertExists()
+        compose.onNodeWithText("Moment").assertIsSelected()
+        compose.onNodeWithTag("home-wallpaper").performTouchInput { swipeLeft() }
+        compose.onNodeWithContentDescription("Moon garden").assertExists()
+        compose.mainClock.advanceTimeBy(10_000)
+        compose.onNodeWithContentDescription("Moon garden").assertExists()
+        compose.onNodeWithContentDescription("Play wallpapers").assertExists()
+    }
+
+    @Test fun birthdayWallpaperPausesManuallyAndKeepsQuestion() {
+        render("birthday")
+        compose.onNodeWithText("Aatithi’s birthday").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Party skies").assertExists()
+        compose.onNodeWithContentDescription("Next wallpaper").performClick()
+        compose.onNodeWithContentDescription("Alpine morning").assertExists()
+        compose.onNodeWithContentDescription("Play wallpapers").performClick()
+        compose.onNodeWithText("Answer to reveal").assertIsDisplayed()
+        compose.onNodeWithText("Thinking of you").performClick()
+        assertEquals(listOf("draft:birthday"), events)
+    }
+    @Test fun momentNoteOpensPartnerSequence() {
+        render("spark")
+        compose.onNodeWithText("Moment").performClick()
+        compose.onNodeWithText("Open →").performClick()
+        assertEquals(listOf("moments:10:2"), events)
     }
     @Test fun homeBellOpensTheNotificationCentre() {
         render("spark")
@@ -78,12 +139,14 @@ class HomeRenderTest {
     }
     @Test fun latestMessageOpensItsMessageAndAskIsSeparate() {
         render("message")
+        scroll("Message").performClick()
         scroll("found the trail we talked about…").performClick()
         scroll("Ask").performClick()
         assertEquals(listOf("message:message", "ask"), events)
     }
     @Test fun quietChipsAreDraftsAndIdeasAreSeparateMutations() {
         render("quiet")
+        scroll("Message").performClick()
         scroll("👋 Thinking of you").performClick()
         scroll("☕ Coffee").performClick()
         assertEquals(listOf("draft:thinking", "idea:coffee"), events)
@@ -92,7 +155,7 @@ class HomeRenderTest {
     @Test fun unpairedHasNoFictionalQuestionOrStatistics() {
         render("unpaired")
         scroll("Find your partner").performClick()
-        compose.onNodeWithText("Your story so far").assertDoesNotExist()
+        compose.onNodeWithText("Our story so far").assertDoesNotExist()
         compose.onNodeWithText("Answer to reveal").assertDoesNotExist()
         assertEquals(listOf("find"), events)
     }
@@ -115,7 +178,7 @@ class HomeRenderTest {
     }
     @Test @Config(qualifiers = "w320dp-h700dp-xhdpi") fun compactHome() {
         render("spark"); scroll("Answer to reveal").assertIsDisplayed()
-        capture("compact-question"); scroll("Your story so far"); capture("compact-bottom")
+        capture("compact-question"); scroll("Our story so far"); capture("compact-bottom")
     }
     @Test @Config(qualifiers = "w430dp-h932dp-xhdpi") fun widerPhone() = render("message")
     @Test @Config(qualifiers = "w320dp-h700dp-xhdpi") fun portraitsStayAlignedWithWrappedLabels() {
@@ -123,13 +186,13 @@ class HomeRenderTest {
         fun top(label: String) = compose.onNode(SemanticsMatcher(label) {
             it.config.getOrNull(SemanticsActions.OnClick)?.label == label
         }).fetchSemanticsNode().boundsInRoot.top
-        assertEquals(top("Open your Moments"), top("Open Aatithi’s Moments"), 1f)
+        assertEquals(top("Set your private status"), top("Chat with your partner"), 1f)
     }
     @Test @Config(qualifiers = "w320dp-h700dp-xhdpi") fun longContentRemainsReadableAndActionsReachable() {
         render("long-content")
         compose.onNodeWithText("You & ${HomeRenderFixtures.longName}").performClick()
         scroll("Go first").assertIsDisplayed(); capture("long-question")
-        scroll("Plans done").assertIsDisplayed()
+        scroll("Plans").assertIsDisplayed()
         assertEquals(listOf("profile"), events)
     }
     @Test @Config(qualifiers = "w320dp-h700dp-xhdpi") fun incomingPlanAtLargeTextKeepsBothResponses() {
@@ -150,7 +213,7 @@ class HomeRenderTest {
     @Test fun plansAndIdeasHaveOneClearEntry() {
         render("spark")
         compose.onNodeWithText("Shared ideas").assertDoesNotExist()
-        scroll("View all →").performClick()
+        scroll("All plans →").performClick()
         compose.onNodeWithText("Plans & ideas").assertIsDisplayed()
         compose.onNodeWithText("Open your agenda").performClick()
         assertEquals(listOf("plan:null"), events)
@@ -164,6 +227,6 @@ class HomeRenderTest {
         render("quiet", 2f)
         scroll("Go first").assertIsDisplayed(); capture("large-question")
         scroll("Plan a date").assertIsDisplayed(); capture("large-actions")
-        scroll("Plans done").assertIsDisplayed(); capture("large-bottom")
+        scroll("Plans").assertIsDisplayed(); capture("large-bottom")
     }
 }

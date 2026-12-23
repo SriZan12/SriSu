@@ -147,6 +147,42 @@ class MomentStateTest {
             assertEquals(0, source.views)
         } finally { vm.viewModelScope.cancel(); Dispatchers.resetMain() }
     }
+    @Test fun slowFirstLoadReturnAndRetryRespectFreshnessAndSession() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val sessions = MomentFixtures.sessions()
+        val source = object : FakeMoments() {
+            override suspend fun home(): MomentResult<MomentHome> {
+                delay(1_000)
+                return super.home()
+            }
+        }
+        val vm = HomeMomentsViewModel(source, sessions)
+        try {
+            vm.visible(true)
+            runCurrent()
+            assertTrue(vm.state.value.loading)
+            assertNull(vm.state.value.error)
+            advanceTimeBy(1_001)
+            assertTrue(vm.state.value.fresh)
+            vm.visible(false)
+            source.homeResult = MomentFixtures.failed(403)
+            vm.visible(true)
+            runCurrent()
+            assertTrue(vm.state.value.loading)
+            assertTrue(vm.state.value.fresh)
+            advanceTimeBy(1_001)
+            assertNull(vm.state.value.home)
+            assertNotNull(vm.state.value.error)
+            vm.refresh()
+            runCurrent()
+            assertNull(vm.state.value.error)
+            assertFalse(vm.state.value.fresh)
+            sessions.clearSession()
+            advanceTimeBy(1_001)
+            assertEquals(HomeMomentsState(), vm.state.value)
+            assertEquals(2, source.homeCalls)
+        } finally { vm.viewModelScope.cancel(); Dispatchers.resetMain() }
+    }
     @Test fun homeDeduplicatesAndKeepsIdentityDuringPartialFailure()=runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         val source=FakeMoments();val vm=HomeMomentsViewModel(source,MomentFixtures.sessions())

@@ -147,11 +147,11 @@ class HomeDeviceTest {
         assertEquals(listOf("retry"),events)
         compose.onNodeWithContentDescription("Refreshing Home").assertIsDisplayed()
         compose.onNodeWithText("Find your partner").assertIsDisplayed()
-        compose.onNodeWithText("Your story so far").assertDoesNotExist()
+        compose.onNodeWithText("Our story so far").assertDoesNotExist()
     }
     @Test fun downwardScrollInTheMiddleDoesNotRefreshHome() {
         show()
-        scroll("Plans done")
+        scroll("Plans")
         compose.onNodeWithTag("home-pull-refresh").performTouchInput {
             swipeDown(startY=height*.4f,endY=height*.6f,durationMillis=500)
         }
@@ -162,9 +162,9 @@ class HomeDeviceTest {
         assertEquals(listOf("retry"),events)
     }
     @Test fun independentActionsAndStatusSheetSystemBack() {
-        show();capture("paired");compose.onNodeWithContentDescription("Add a Moment").performClick()
+        show();capture("paired");scroll("Add Moment");compose.onNodeWithText("Add Moment").performClick()
         scroll("Go first");compose.onNodeWithText("Go first").performClick()
-        scroll("Open chat →");compose.onNodeWithText("Open chat →").performClick()
+        compose.onNodeWithContentDescription("Chat").performClick()
         assertEquals(listOf("moment","question","chat"),events)
         scroll("Set status");compose.onNodeWithText("Set status").performClick()
         compose.onNodeWithText("Feeling cosy").assertIsDisplayed()
@@ -176,7 +176,7 @@ class HomeDeviceTest {
         pullHome(expectedRefreshes=1)
         assertEquals(listOf("retry"),events)
         scroll("Go first");compose.onNodeWithText("Go first").assertIsDisplayed()
-        scroll("Plans done");compose.onNodeWithText("Plans done").assertIsDisplayed()
+        scroll("Plans");compose.onNodeWithText("Plans").assertIsDisplayed()
         compose.onNodeWithText("Home").assertIsDisplayed();compose.onNodeWithText("Profile").assertIsDisplayed();capture("large-text-bottom")
     }
     @Test fun unpairedDoesNotInventPartnerActivity() {
@@ -184,7 +184,7 @@ class HomeDeviceTest {
         compose.onNodeWithTag("home-pull-refresh").assertIsDisplayed()
         compose.onNodeWithTag("home-refresh").assertDoesNotExist()
         capture("unpaired");compose.onNodeWithText("Find your partner").performClick()
-        compose.onNodeWithText("Your story so far").assertDoesNotExist()
+        compose.onNodeWithText("Our story so far").assertDoesNotExist()
         compose.onNodeWithText("Go first").assertDoesNotExist();assertEquals(listOf("find"),events)
     }
     @Test fun failureOffersRetryRatherThanFalseEmptyState() {

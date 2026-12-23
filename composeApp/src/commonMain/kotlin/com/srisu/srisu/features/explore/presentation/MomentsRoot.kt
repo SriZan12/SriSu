@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.srisu.srisu.core.data.remote.NetworkAPIResult
 import com.srisu.srisu.features.chat.matrix.*
+import com.srisu.srisu.features.moments.data.MomentCouple
 import com.srisu.srisu.features.moments.navigation.*
 import com.srisu.srisu.features.moments.presentation.*
 import com.srisu.srisu.navigation.*
@@ -38,8 +39,12 @@ import srisu.composeapp.generated.resources.*
     val couple = member?.coupleId
     val home = koinViewModel<HomeMomentsViewModel>()
     val state by home.state.collectAsStateWithLifecycle()
-    MomentLifecycle(home::visible)
-    val connected = state.home?.couple?.takeIf { state.fresh && it.id == couple }
+    var active by remember(home) { mutableStateOf(false) }
+    MomentLifecycle { visible ->
+        home.visible(visible)
+        active = visible
+    }
+    val connected = state.currentCouple(couple)
     val chatUnread = if (couple != null) rememberUnreadCount(member) else null
     val connect = { nav.open(ChatNav.PartnerFlow) }
     val create = { if (couple == null) connect() else nav.open(MomentComposerDestination(couple)) }
@@ -71,11 +76,8 @@ import srisu.composeapp.generated.resources.*
                         Text("Connect with your partner to share Moments just between you two.")
                         Button(onClick = connect) { Text("Find partner") }
                     }
-                    state.error != null -> MomentError(state.error!!, home::refresh)
-                    connected == null && state.loading -> LinearProgressIndicator(Modifier.fillMaxWidth())
-                    connected == null -> MomentError("Refresh to see your Moments.", home::refresh)
-                    else -> {
-                        TogetherMoments(connected, state.home!!.user.id, home, create,
+                    else -> YouTwoPane(state, couple, active, home::refresh) { current, user ->
+                        TogetherMoments(current, user, home, create,
                             onReply = { id ->
                                 nav.open(ChatNav.CoupleConversation(origin="moment", momentId=id, momentCoupleId=couple))
                             },
@@ -87,6 +89,27 @@ import srisu.composeapp.generated.resources.*
                 }
             }
         })
+}
+
+private fun HomeMomentsState.currentCouple(id: Long?) = home?.couple?.takeIf { fresh && it.id == id }
+
+@Composable
+internal fun YouTwoPane(
+    state: HomeMomentsState, coupleId: Long, active: Boolean, retry: () -> Unit,
+    content: @Composable (MomentCouple, Long) -> Unit,
+) {
+    val current = state.currentCouple(coupleId)
+    val user = state.home?.user
+    when {
+        current != null && user != null -> content(current, user.id)
+        // A newly composed or returning tab can draw before ON_RESUME starts its request.
+        !active || state.loading || (!state.fresh && state.error == null) ->
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(Modifier.size(28.dp).semantics { contentDescription = "Loading Moments" },
+                    strokeWidth = 3.dp)
+            }
+        else -> MomentError(state.error ?: "Refresh to see your Moments.", retry)
+    }
 }
 
 /** A summary observer never marks a message read or takes over the active conversation. */

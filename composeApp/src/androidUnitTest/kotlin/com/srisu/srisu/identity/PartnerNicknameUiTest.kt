@@ -48,11 +48,13 @@ class PartnerNicknameUiTest {
             }
         }
         compose.onNodeWithText("You & Sunshine").assertIsDisplayed()
-        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("From Sunshine"))
-        compose.onNodeWithText("From Sunshine").assertIsDisplayed()
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Sunshine answered"))
+        compose.onNodeWithText("Sunshine answered").assertIsDisplayed()
         compose.runOnIdle { nickname.value=names(null) }
-        compose.onNodeWithText("From Aatithi").assertIsDisplayed()
-        compose.onNodeWithText("From Sunshine").assertDoesNotExist()
+        compose.onNodeWithText("Aatithi answered").assertIsDisplayed()
+        compose.onNodeWithText("Sunshine answered").assertDoesNotExist()
+        compose.onNodeWithText("You & Aatithi").assertIsDisplayed()
+        compose.onNodeWithText("What made you feel close to me this week?").assertIsDisplayed()
     }
 
     @Test fun inboxResolvesOnlyTaggedPersonSpansAndClearsToCanonicalName() {

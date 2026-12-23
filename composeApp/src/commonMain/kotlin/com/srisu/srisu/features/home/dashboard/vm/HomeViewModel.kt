@@ -196,6 +196,21 @@ class HomeViewModel(
         expiry = viewModelScope.launch { delay(remaining.coerceAtLeast(1)); data.update { it.copy(momentsFresh = false) }; if (visible) refresh() }
     }
 
+    /** Fetch only the selected note, without sending an opened receipt. */
+    suspend fun cover(couple: Long, creator: Long): Moment? {
+        fun allowed(): Boolean {
+            val snapshot = data.value
+            val linked = snapshot.moments?.couple ?: return false
+            return visible && sessions.stamp() == stamp && snapshot.momentsFresh && linked.id == couple &&
+                linked.members.any { it.id == creator && it.activeCount > 0 }
+        }
+        if (!allowed()) return null
+        val page = (moments.sequence(couple, creator, null) as? NetworkAPIResult.Success)?.response ?: return null
+        if (!allowed()) return null
+        val eligible = page.results.filter { it.couple == couple && it.createdBy == creator }
+        return eligible.firstOrNull { !it.hasOpened } ?: eligible.firstOrNull()
+    }
+
     fun setStatus(text: String) {
         val d = data.value; val couple = d.moments?.couple?.id ?: return
         if (d.statuses == null || d.statusesFailed || d.statusesLoading) return

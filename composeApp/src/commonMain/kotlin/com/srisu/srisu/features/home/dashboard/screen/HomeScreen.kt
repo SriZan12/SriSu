@@ -59,6 +59,7 @@ class HomeActions(
     val onIdeaPlan: (String) -> Unit = {},
     val onEditPlan: (Long) -> Unit = {},
     val onExplore: () -> Unit = {},
+    val onMomentReply: (Long, Long) -> Unit = { _, _ -> },
     val onSharing: () -> Unit = {},
 )
 
@@ -71,7 +72,7 @@ fun HomeScreen(actions: HomeActions, modifier: Modifier = Modifier, viewModel: H
     MomentLifecycle(viewModel::visible)
     com.srisu.srisu.features.couplechat.presentation.ProtectConversation()
     HomeContent(state.copy(notificationUnreadCount=unread), viewModel::image, {viewModel.refresh();partnerNames.refresh()}, actions, modifier,
-        HomeInteractions(viewModel::setStatus, viewModel::suggest, viewModel::ideaAction, viewModel::acceptPlan, viewModel::retryAction, viewModel::reminder),
+        HomeInteractions(viewModel::setStatus, viewModel::suggest, viewModel::ideaAction, viewModel::acceptPlan, viewModel::retryAction, viewModel::reminder, viewModel::cover),
         onRefresh = {viewModel.refreshFromUser();partnerNames.refresh()})
 }
 

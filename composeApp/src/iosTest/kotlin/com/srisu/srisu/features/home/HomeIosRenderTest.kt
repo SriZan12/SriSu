@@ -37,11 +37,20 @@ class HomeIosRenderTest {
                 writePng("$name-$width-$fontScale${if(dark) "-dark" else ""}$suffix",png)
             }
             capture()
+            if(name=="spark" && width==390 && fontScale==1f && focus==null) {
+                repeat(2) {
+                    onNodeWithContentDescription("Next wallpaper").performClick()
+                    mainClock.advanceTimeBy(600)
+                    waitForIdle()
+                }
+                onNodeWithContentDescription("Moon garden").assertExists()
+                capture("-moon")
+            }
             if(name=="quiet" && fontScale==2f) {
                 fun top(label:String)=onNode(SemanticsMatcher(label) {
                     it.config.getOrNull(SemanticsActions.OnClick)?.label==label
                 }).fetchSemanticsNode().boundsInRoot.top
-                assertEquals(top("Open your Moments"),top("Open Aatithi’s Moments"),1f)
+                assertEquals(top("Set your private status"),top("Chat with your partner"),1f)
             }
             focus?.let {
                 mainClock.autoAdvance=true
@@ -58,6 +67,22 @@ class HomeIosRenderTest {
         bytes.usePinned {NSData.create(bytes=it.addressOf(0),length=bytes.size.toULong()).writeToFile(path,true)}
         println("HOME_RENDER $path")
     }
+    @Test fun manualSwipesKeepTheSelectedNoteThroughWallpaperChanges() {
+        runSkikoComposeUiTest(size = Size(780f, 1688f), density = Density(2f)) {
+            setContent { SriSuTheme(darkTheme = false) { Surface { HomeRenderFixture("message") } } }
+            onNodeWithTag("home-notes").performTouchInput { swipeLeft() }
+            onNodeWithText("Moment").assertIsSelected()
+            onNodeWithTag("home-wallpaper").performTouchInput { swipeRight() }
+            onNodeWithContentDescription("Monsoon").assertExists()
+            onNodeWithText("Moment").assertIsSelected()
+            onNodeWithTag("home-notes").performTouchInput { swipeLeft() }
+            onNodeWithText("found the trail we talked about…").assertIsDisplayed()
+        }
+    }
+
+    @Test fun anniversary()=render("anniversary",dark=true)
+    @Test fun birthday()=render("birthday")
+    @Test fun valentine()=render("valentine",small=true)
     @Test fun darkHome()=render("spark",dark=true)
     @Test fun darkRefreshing()=render("refreshing",dark=true)
     @Test fun pullRefreshWorksAtSmallWidthAndLargeText() {
@@ -94,7 +119,7 @@ class HomeIosRenderTest {
     @Test fun pullRefreshWaitsUntilTheListIsBackAtTheTop()=runSkikoComposeUiTest(size=Size(780f,1688f),density=Density(2f)) {
         var calls=0
         setContent {SriSuTheme {Surface {HomeRenderFixture("spark",retry={calls++})}}}
-        onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Plans done"))
+        onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Plans"))
         onNodeWithTag("home-pull-refresh").performTouchInput {
             swipeDown(startY=height*.4f,endY=height*.6f,durationMillis=500)
         }
@@ -111,7 +136,7 @@ class HomeIosRenderTest {
     @Test fun darkQuiet()=render("quiet",dark=true)
     @Test fun darkLoading()=render("loading",dark=true)
     @Test fun darkUnpaired()=render("unpaired",dark=true)
-    @Test fun darkSmallLarge()=render("quiet",dark=true,fontScale=2f,small=true,focus="Plans done")
+    @Test fun darkSmallLarge()=render("quiet",dark=true,fontScale=2f,small=true,focus="Plans")
     @Test fun spark()=render("spark")
     @Test fun message()=render("message")
     @Test fun quiet()=render("quiet")

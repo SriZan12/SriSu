@@ -77,34 +77,27 @@ private val LocalHomeShimmer = staticCompositionLocalOf { RestingShimmer }
 }
 
 @Composable internal fun HomePortraitSkeleton(compact: Boolean) {
-    val large = LocalDensity.current.fontScale > 1.3f
-    val avatar = if (compact) 76.dp else if (LocalDensity.current.fontScale > 1.5f) 78.dp else 90.dp
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            repeat(2) { index ->
-                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Bone(Modifier.widthIn(max = 102.dp).fillMaxWidth().height(28.dp))
-                    Bone(Modifier.size(avatar), CircleShape)
-                    Bone(Modifier.width(65.dp).height(16.dp))
-                }
-                if (index == 0 && !large) Bone(Modifier.width(if (compact) 67.dp else 76.dp).height(27.dp))
-            }
+    Column(Modifier.fillMaxWidth().clearAndSetSemantics {},verticalArrangement = Arrangement.spacedBy(15.dp)) {
+        Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.SpaceAround) {
+            repeat(2) { Bone(Modifier.width(if (compact) 98.dp else 120.dp).height(38.dp)) }
         }
-        if (large) Bone(Modifier.align(Alignment.CenterHorizontally).width(76.dp).height(32.dp))
+        Bone(Modifier.fillMaxWidth().height(if (compact) 112.dp else 128.dp), H.card)
+        Bone(Modifier.align(Alignment.CenterHorizontally).width(66.dp).height(7.dp))
+        Row(Modifier.fillMaxWidth().padding(vertical = 10.dp),horizontalArrangement = Arrangement.SpaceAround) {
+            repeat(3) { Bone(Modifier.width(if (compact) 60.dp else 76.dp).height(15.dp)) }
+        }
     }
 }
 
 @Composable internal fun HomeQuestionSkeleton(compact: Boolean = false) {
     val scale = LocalDensity.current.fontScale
-    Column(Modifier.fillMaxWidth().clip(H.hero).background(H.lilac).padding(if (compact) 18.dp else 20.dp)
-        .clearAndSetSemantics {}, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Bone(Modifier.width(60.dp).height(12.dp * scale))
-        Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-            for (width in listOf(.82f, .7f, .56f)) Bone(Modifier.fillMaxWidth(width).height(22.dp * scale))
+    Column(Modifier.fillMaxWidth().heightIn(min = 151.dp).clip(H.card).background(H.lilac)
+        .padding(if (compact) 14.dp else 17.dp).clearAndSetSemantics {},verticalArrangement = Arrangement.SpaceBetween) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (width in listOf(.91f,.67f)) Bone(Modifier.fillMaxWidth(width).height(20.dp * scale))
         }
-        Spacer(Modifier.height(8.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Bone(Modifier.size(34.dp), CircleShape)
+        Row(Modifier.fillMaxWidth().padding(top = 16.dp),horizontalArrangement = Arrangement.SpaceBetween,verticalAlignment = Alignment.CenterVertically) {
+            Bone(Modifier.width(80.dp).height(17.dp))
             Bone(Modifier.widthIn(max = 140.dp).fillMaxWidth(.55f).height(40.dp))
         }
     }
@@ -134,12 +127,8 @@ private val LocalHomeShimmer = staticCompositionLocalOf { RestingShimmer }
                     repeat(3) { Bone(Modifier.weight(1f).height(110.dp), H.card) }
                 }
             }
-            else -> {
-                HomeRowSkeleton(challenge = kind == "challenge")
-                if (kind == "from") Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    repeat(2) { Bone(Modifier.weight(1f).height(40.dp)) }
-                }
-            }
+            "plans" -> Bone(Modifier.fillMaxWidth().height(155.dp), H.card)
+            else -> HomeRowSkeleton(challenge = true)
         }
     }
 }

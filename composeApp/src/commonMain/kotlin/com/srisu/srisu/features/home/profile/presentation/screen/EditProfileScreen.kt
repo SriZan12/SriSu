@@ -56,7 +56,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.consumeWindowInsets
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -140,14 +139,11 @@ fun EditProfileScreen(
         confirmButton = { TextButton(onClick = editProfileViewModel::signOut) { Text("Sign out") } },
         dismissButton = { TextButton(onClick = { confirmSignOut = false }) { Text("Cancel") } })
     if (!initialized) {
-        Column(Modifier.fillMaxSize().safeDrawingPadding().padding(MaterialTheme.spacing.gutter),
-            verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.medium)) {
-            onBack?.let { NavigationBackButton(it) }
-            Text("Edit Profile", style = MaterialTheme.typography.titleLarge)
-            if (initializationError == null) CircularProgressIndicator()
-            else { Text(initializationError!!); TextButton(onClick = editProfileViewModel::retryInitialization) { Text("Retry") } }
-            TextButton(onClick = { confirmSignOut = true }) { Text("Sign out") }
-        }
+        ProfileInitialization(
+            error = initializationError, retry = editProfileViewModel::retryInitialization,
+            signOut = { confirmSignOut = true }, onBack = onBack,
+            onExplore = onExplore, onNotifications = onNotifications,
+        )
         return
     }
 
@@ -293,7 +289,46 @@ fun EditProfileScreenContent(
         onBack,onExplore,onNotifications,notice,catalogue.error!=null)
 }
 
+@Composable
+internal fun ProfileInitialization(
+    error: String?, retry: () -> Unit, signOut: () -> Unit,
+    onBack: (() -> Unit)? = null, onExplore: (() -> Unit)? = null, onNotifications: (() -> Unit)? = null,
+) {
+    ProfileScaffold(onBack, onExplore, onNotifications) { padding ->
+        Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+            if (error == null) {
+                CircularProgressIndicator(Modifier.size(28.dp).semantics { contentDescription = "Loading profile" },
+                    strokeWidth = 3.dp)
+            } else {
+                Column(Modifier.widthIn(max = 560.dp).verticalScroll(rememberScrollState()).padding(MaterialTheme.spacing.gutter),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small)) {
+                    Text(error, textAlign = TextAlign.Center)
+                    TextButton(onClick = retry) { Text("Retry") }
+                    TextButton(onClick = signOut) { Text("Sign out") }
+                }
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ProfileScaffold(
+    onBack: (() -> Unit)?, onExplore: (() -> Unit)?, onNotifications: (() -> Unit)?,
+    content: @Composable (PaddingValues) -> Unit,
+) {
+    Scaffold(modifier=Modifier.imePadding(),containerColor=MaterialTheme.colorScheme.background,
+        topBar={TopAppBar(title={Text("Edit Profile",style=MaterialTheme.typography.titleLarge)},
+            navigationIcon={onBack?.let {NavigationBackButton(it)}},
+            actions={
+                onExplore?.let {IconButton(onClick=it) {Icon(Icons.Outlined.Explore,"Explore SriSu")}}
+                onNotifications?.let {IconButton(onClick=it) {Icon(Icons.Outlined.Settings,"Settings")}}
+            }, colors=TopAppBarDefaults.topAppBarColors(containerColor=MaterialTheme.colorScheme.background))},
+        content = content
+    )
+}
+
 @Composable
 internal fun EditProfileForm(
     state: EditProfileUIState, actions: ProfileFormActions,
@@ -304,14 +339,7 @@ internal fun EditProfileForm(
     val focus=LocalFocusManager.current
     val keyboard=LocalSoftwareKeyboardController.current
     var galleryTarget by remember { mutableStateOf<Triple<Int,PhotoType,Int?>?>(null) }
-    Scaffold(modifier=Modifier.imePadding(),containerColor=MaterialTheme.colorScheme.background,
-        topBar={TopAppBar(title={Text("Edit Profile",style=MaterialTheme.typography.titleLarge)},
-            navigationIcon={onBack?.let {NavigationBackButton(it)}},
-            actions={
-                onExplore?.let {IconButton(onClick=it) {Icon(Icons.Outlined.Explore,"Explore SriSu")}}
-                onNotifications?.let {IconButton(onClick=it) {Icon(Icons.Outlined.Settings,"Settings")}}
-            }, colors=TopAppBarDefaults.topAppBarColors(containerColor=MaterialTheme.colorScheme.background))}
-    ) { padding ->
+    ProfileScaffold(onBack, onExplore, onNotifications) { padding ->
         Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding),contentAlignment=Alignment.TopCenter) {
             Column(Modifier.widthIn(max=560.dp).fillMaxWidth().verticalScroll(rememberScrollState())
                 .padding(horizontal=space.gutter,vertical=space.small).testTag("profile-form"),

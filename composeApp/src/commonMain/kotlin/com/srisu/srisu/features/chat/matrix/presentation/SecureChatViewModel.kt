@@ -212,6 +212,10 @@ class SecureChatViewModel(
             "coffee" -> "Coffee later? ☕"
             "miss" -> "Miss you 🌙"
             "ask" -> "Can I ask you something?"
+            "birthday" -> "Happy birthday! ❤️"
+            "anniversary" -> "Happy anniversary, love ❤️"
+            "valentine" -> "Happy Valentine’s Day ❤️"
+            "missToo" -> "Miss you too ❤️"
             "nudge" -> "What do you think about our plan?"
             else -> null
         }

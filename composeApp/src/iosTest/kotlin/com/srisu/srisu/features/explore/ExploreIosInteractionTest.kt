@@ -7,12 +7,32 @@ import androidx.compose.ui.unit.Density
 import com.srisu.srisu.features.explore.data.*
 import com.srisu.srisu.features.explore.presentation.*
 import com.srisu.srisu.features.moments.MomentFixtures
+import com.srisu.srisu.features.moments.presentation.HomeMomentsState
 import com.srisu.srisu.theme.SriSuTheme
 import kotlin.test.*
 
 /** Native iOS Compose runtime. Text input here uses semantics, not UIKit keyboard automation. */
 @OptIn(ExperimentalTestApi::class)
 class ExploreIosInteractionTest {
+    @Test fun firstFrameAndReturningFromError() = runSkikoComposeUiTest(size=Size(640f,1280f),density=Density(2f)) {
+        var state by mutableStateOf(HomeMomentsState())
+        var active by mutableStateOf(true)
+        setContent { SriSuTheme {
+            YouTwoPane(state, 3, active, { state = HomeMomentsState(loading = true) }) { _, _ ->
+                androidx.compose.material3.Text("Gallery")
+            }
+        } }
+        onNodeWithContentDescription("Loading Moments").assertIsDisplayed()
+        onNodeWithText("Try again").assertDoesNotExist()
+        runOnIdle { state = HomeMomentsState(error = "Offline") }
+        onNodeWithText("Offline").assertIsDisplayed()
+        runOnIdle { active = false }
+        onNodeWithText("Try again").assertDoesNotExist()
+        runOnIdle { active = true; state = HomeMomentsState(loading = true) }
+        onNodeWithContentDescription("Loading Moments").assertIsDisplayed()
+        runOnIdle { state = HomeMomentsState(home = MomentFixtures.home, fresh = true) }
+        onNodeWithText("Gallery").assertIsDisplayed()
+    }
     @Test fun resizeBothWays()=runSkikoComposeUiTest(size=Size(780f,1688f),density=Density(2f)) {
         setContent {SriSuTheme {ExploreRenderFixture("together")}}
         val handle=onNodeWithTag("two-sides-divider")
