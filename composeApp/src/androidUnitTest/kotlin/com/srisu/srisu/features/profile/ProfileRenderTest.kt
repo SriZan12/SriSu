@@ -12,6 +12,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import com.srisu.srisu.theme.SriSuTheme
+import com.srisu.srisu.features.home.profile.presentation.screen.ProfileInitialization
 import org.junit.Rule
 import org.junit.Test
 import org.junit.After
@@ -57,6 +58,21 @@ class ProfileRenderTest {
             val bitmap=Bitmap.createBitmap(view.width,view.height,Bitmap.Config.ARGB_8888)
             view.draw(android.graphics.Canvas(bitmap));file.outputStream().use {bitmap.compress(Bitmap.CompressFormat.PNG,100,it)};bitmap.recycle()
         }
+    }
+    @Test fun loadingAndRetryNeverExposeSignOut() {
+        val error = androidx.compose.runtime.mutableStateOf<String?>(null)
+        compose.setContent {
+            SriSuTheme { ProfileInitialization(error.value, { error.value = null }, {}, onNotifications = {}) }
+        }
+        compose.onNodeWithText("Edit Profile").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Settings").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Loading profile").assertIsDisplayed()
+        compose.onNodeWithText("Sign out").assertDoesNotExist()
+        compose.runOnIdle { error.value = "Offline" }
+        compose.onNodeWithText("Sign out").assertIsDisplayed()
+        compose.onNodeWithText("Retry").performClick()
+        compose.onNodeWithText("Sign out").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Loading profile").assertIsDisplayed()
     }
     @Test fun standard()=render("standard")
     @Test fun small()=render("small",small=true)

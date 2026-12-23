@@ -205,3 +205,13 @@ The bottom tabs are now Home, Questions, Moments and Profile. Home and Moments b
 ## Photo, interest and loading repair (2026-11-22)
 
 See [the local repair handoff](profile-onboarding-loading-repair.md) for prepared-photo uploads, interest catalogue/save behavior, shared back controls and Home skeleton verification.
+
+## Tab entry and recovery
+
+- Moments → You two keeps a fresh matching gallery visible during background refresh.
+  On first entry or after expiry, show progress until a result is available. A failed
+  request shows its error. A completed response missing the expected couple offers
+  refresh. An unlinked account still follows the partner connection flow.
+- Profile keeps its normal toolbar while loading and retrying. Sign out stays below
+  Update Profile on success. If initialization fails, Retry and Sign out are available
+  together in the recovery view. Signing out still requires confirmation.

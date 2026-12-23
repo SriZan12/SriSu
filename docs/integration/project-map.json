@@ -190,11 +190,10 @@
       "catalogue_delivery_validation": "docs/validation/notifications/catalogue-delivery-20261123.md"
     },
     "home": {
-      "frontend_branch": "codex/home-couple-space",
-      "frontend_start": "c1abef982b0e3a2b87bf342d08c526bc65c25bd8",
-      "backend_branch": "codex/home-couple-space",
-      "backend_start": "11891049ef323b6df3c6ee3c8f0688442b18c13f",
-      "backend_checkout_override": "../SriSu-backend-consolidated-20261029",
+      "frontend_branch": "dev-core-architecture",
+      "frontend_start": "ceea303e6094be4449b243e20b4e7f7de4d98cc2",
+      "backend_branch": "dev-core-architecture",
+      "backend_start": "1d07c5317b77638f2e380b43097a64b810d2352c",
       "contract": "home-1 with additive sparks-1/plans-1/challenges-1 projections",
       "migration": "social.0023_home_couple_space",
       "flow": "docs/flows/home-couple-space.md",
@@ -207,8 +206,10 @@
         "238:612",
         "238:773"
       ],
-      "visual_authority": "User attachments and approved Stage 2 preview; live Figma nodes contain older layouts",
-      "status": "implemented-local-native-validation-no-push-or-deployment"
+      "visual_authority": "Approved updated Between Us demo. Historical Figma and Stage 2 show earlier layouts.",
+      "between_us": "Optional member-only occasion flags in home-1. No new migration.",
+      "between_us_backend": "8d47b05135049a4de2c62279f05e989dd6ac0336",
+      "status": "Between Us verified on Android and iOS simulator. Deploy the compatible backend before enabling the new status presets."
     },
     "profile_onboarding_loading_repair": {
       "frontend_branch": "codex/onboarding-interests-home-fixes",

@@ -80,8 +80,8 @@ class HomeAppDeviceTest {
                 compose.onNodeWithText(draft).assertExists()
                 back()
                 waitFor(hasText("Plan a date"))
-                compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Plans done"))
-                compose.onNodeWithText("Chat", useUnmergedTree = true).performClick()
+                compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Plans"))
+                compose.onNode(hasContentDescription("Chat", substring = true) and hasClickAction()).performClick()
                 waitFor(hasContentDescription("Message"))
                 // First-run notification primer owns window focus until dismissed.
                 if (compose.onAllNodesWithText("Stay in touch").fetchSemanticsNodes().isNotEmpty()) {
@@ -108,9 +108,9 @@ class HomeAppDeviceTest {
                 compose.waitUntil(10_000) { !keyboardShown() }
                 editor.assertTextContains(draft, substring = true)
                 compose.onNodeWithContentDescription("Back to conversations").performClick()
-                waitFor(hasText("Plans done"))
-                compose.onNodeWithText("Plans done").assertIsDisplayed()
-                compose.onNodeWithText("Chat", useUnmergedTree = true).performClick()
+                waitFor(hasText("Plans"))
+                compose.onNodeWithText("Plans").assertIsDisplayed()
+                compose.onNode(hasContentDescription("Chat", substring = true) and hasClickAction()).performClick()
                 // Room/account-scoped draft restoration follows the route's loading state.
                 waitFor(hasContentDescription("Message") and hasText(draft, substring = true))
                 compose.onNodeWithContentDescription("Message").assertTextContains(draft, substring = true)

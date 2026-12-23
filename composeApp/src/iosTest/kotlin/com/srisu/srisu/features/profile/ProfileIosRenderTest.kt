@@ -12,6 +12,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.srisu.srisu.theme.SriSuTheme
+import com.srisu.srisu.features.home.profile.presentation.screen.ProfileInitialization
 import kotlinx.cinterop.*
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
@@ -21,6 +22,23 @@ import kotlin.test.Test
 /** iOS simulator Compose runtime, synthetic data; does not exercise native picker/camera. */
 @OptIn(ExperimentalTestApi::class)
 class ProfileIosRenderTest {
+    @Test fun signOutOnlyAppearsForRecoveryOrAtFormBottom() = runSkikoComposeUiTest(size=Size(640f,1280f),density=Density(2f)) {
+        val error = androidx.compose.runtime.mutableStateOf<String?>(null)
+        val ready = androidx.compose.runtime.mutableStateOf(false)
+        setContent { SriSuTheme {
+            if (ready.value) ProfileRenderFixture()
+            else ProfileInitialization(error.value, { error.value = null }, {})
+        } }
+        onNodeWithContentDescription("Loading profile").assertIsDisplayed()
+        onNodeWithText("Sign out").assertDoesNotExist()
+        runOnIdle { error.value = "Offline" }
+        onNodeWithText("Sign out").assertIsDisplayed()
+        onNodeWithText("Retry").performClick()
+        onNodeWithText("Sign out").assertDoesNotExist()
+        runOnIdle { ready.value = true }
+        onNodeWithText("Sign out").assertIsNotDisplayed()
+        onNodeWithText("Sign out").performScrollTo().assertIsDisplayed()
+    }
     private fun render(name:String,dark:Boolean=false,fontScale:Float=1f,small:Boolean=false) {
         val width=if(small) 320 else 390;val height=if(small) 640 else 844
         runSkikoComposeUiTest(size=Size(width*2f,height*2f),density=Density(2f,fontScale)) {

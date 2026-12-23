@@ -44,6 +44,9 @@ fun NavGraphBuilder.homeGraph(controller: NavHostController) {
                 onPlanInvitations = { nav.open(com.srisu.srisu.features.plans.navigation.PlansDestination(showInvitations = true)) },
                 onCoupleProfile = { nav.open(CoupleProfileDestination()) },
                 onViewMoments = { couple, creator -> nav.open(com.srisu.srisu.features.moments.navigation.MomentViewerDestination(coupleId = couple, creatorId = creator)) },
+                onMomentReply = { couple, id ->
+                    nav.open(ChatNav.CoupleConversation(origin = "moment", momentId = id, momentCoupleId = couple))
+                },
                 onCreateMoment = { nav.open(com.srisu.srisu.features.moments.navigation.MomentComposerDestination(it)) },
                 onChat = chat,
                 onSpark = { nav.open(com.srisu.srisu.features.sparks.navigation.SparksDestination()) },

@@ -1,35 +1,58 @@
-# Home — couple space
+# Home — Between Us
 
-Implementation: 9 November 2026, local branch `codex/home-couple-space` in both
-repositories. See [Stage 3](../design/home-redesign/stage-3.md) for provenance and
-[validation](../validation/home-couple-space/README.md) for checks and limits.
+The approved updated Between Us demo supersedes the older Figma Home page
+`1:3` and [Stage 3](../design/home-redesign/stage-3.md) layout. The implementation
+started at frontend `ceea303e` and backend `1d07c531`. The integration base
+is frontend `faa5604` on `dev-core-architecture`. The matching backend
+change is `8d47b05`. The layered illustrations and glyphs in
+`composeResources/drawable/between_*` were exported directly from the demo.
+All names, counts, photos, times and text come from the signed-in account.
 
 ## Composition and entry points
 
-The approved four attachments and Stage 2 preview define this Home. The live Figma
-Home nodes still describe an older direction. Home uses a scoped white/lilac
-palette, Satoshi type, content-driven heights and a scrolling column; it does not
-shrink the full long reference into one phone viewport. Pure chat, illustrated
-Quick Share and the Palette picker retain their appearance.
+1. The heading opens the couple profile. The bell opens the notification inbox.
+   Chat uses the existing unread count and opens the conversation. Without a
+   partner the heading and Chat offer linking. The solo scene retains pending
+   invitation review and public discovery.
+2. The left bubble and bird edit your status. The right side opens chat and may
+   offer an editable greeting on special days or when your partner misses you.
+   A matching pair of “Miss you” statuses brings the birds together.
+3. Tap or swipe Question, Moment and Message independently from the wallpaper.
+   Question uses the existing Spark flow and never retrieves hidden answers.
+   Moment prefers the partner’s first unopened item, then an active one, then
+   the viewer’s own. Previewing does not send an opened receipt. Reply uses the
+   Moment reference and couple ID. A fresh empty slot opens the composer.
+   Message shows the latest eligible local preview and opens its chat event.
+4. All plans opens the existing Plans & ideas sheet. The illustrated ticket
+   opens the real plan. Discuss uses its Matrix card event when available,
+   otherwise offers a plan-related draft. The reminder bell is personal.
+   Pending proposals retain explicit acceptance and editing controls.
+5. The challenge row opens the existing challenge or catalogue. The three
+   statistics open the profile, questions and plans. Counts mean days together,
+   revealed questions and completed plans. Add Moment and Plan a date open the
+   existing editors. Home uses the same bottom navigation as the other tabs.
+   The status bar and heading share one animated sky colour. Moon garden and
+   Lantern night fade from a lighter sky in light mode to keep system icons legible.
 
-1. Identity and current requests, followed by two partners' Moments entries.
-   The own-avatar plus opens the existing Moment creator. Tapping a status opens
-   the author-only status picker; the connector opens the couple profile/date path.
-2. The shared question opens its existing Spark detail. Locked artwork is fixed
-   decoration: Home never receives an answer payload or ciphertext.
-3. The latest eligible partner Spark/message opens its own destination. Open chat
-   enters the existing Matrix conversation. Ask and quiet-day suggestions offer
-   drafts, never automatic sends.
-4. Coming up chooses one relevant Plan or shared idea. View all opens Plans & ideas,
-   with the existing agenda, requests, current ideas and suggestion controls.
-5. Your challenge opens the existing detail; a completed challenge offers the
-   catalogue. Days, revealed questions and completed Plans use actual data.
+## Occasion and motion rules
 
-The bottom destinations are Home, Questions, Moments and Profile. Home and Moments both open Chat from the top right. Questions reuses
-the Spark catalogue/current/history screen. Explore remains available through
-Profile and the unpaired Home. Chat without a connection enters partner linking.
-The bell opens current Plan, Challenge and profile-sharing requests; it is not a
-notification delivery history.
+The opt-in query `GET /api/social/couple-status/?couple=ID&occasions=1` returns
+flags to active members. The old response stays unchanged for older callers.
+Use the shared daily-question timezone or UTC before assignment. Both birthdays
+can be celebrated together. Birthdays take priority over an anniversary, then
+Valentine’s Day, then everyday scenes. February 29 uses February 28 in short
+years. A partner can infer the birthday from the scene, but no birth date,
+birth year or age is transmitted to Home. No new push, migration or background
+scheduler is required. Deploy the backend first to support the added presets.
+An older server without flags falls back to the everyday deck.
+
+The wallpaper crossfades every eight seconds while visible and resumed. Swiping
+or pressing an arrow pauses rotation. Play resumes it. A zero system motion
+scale disables autoplay. The selected note is never advanced automatically.
+A short viewport or enlarged text lets the header scroll away. Text wraps and
+the counters stack at large font scales. The approved preview used synthetic
+examples. The app keeps local time-zone information, explicit plan actions,
+unavailable and retry states and existing accessibility accommodations.
 
 ## State and interaction contracts
 
@@ -37,8 +60,8 @@ notification delivery history.
 | --- | --- | --- |
 | Daily question | One shared slot, stable couple timezone; unfinished carries until answered by both or skipped; completed/skipped remains for that day; catalogue revisits are labelled | Existing answer/reveal/skip flow; contextual chat retains the originating feature in the navigation stack |
 | Private status | Optional preset, author-only, expires after 24 server hours; no public-profile mood change | Save/clear with revision and retry ID; refresh partner state while Home is visible |
-| From partner | Compare local Matrix message timestamps with actual partner Spark activity; automatic daily assignment is not partner activity | Message opens its event in chat; Spark opens its own question |
-| Quiet day | Requires fresh sources; unavailable sources are not interpreted as no activity | Thinking of you/Coffee/Miss you offer editable chat drafts |
+| Shared updates | Question, Moment and Message have independent destinations | Message opens its event in chat; Spark opens its own question |
+| Quiet day | Requires fresh sources; unavailable sources are not interpreted as no activity | Thinking of you and Ask offer editable chat drafts |
 | Coming up | Today agreed → future incoming → next agreed → outgoing → mutual idea → partner idea → own idea → empty | Incoming acceptance is explicit; pending reschedules retain the original agreed time; unresolved expired invitations remain reachable through requests |
 | Shared idea | Coffee/Walk/Movie saves an unscheduled original-couple idea; one open idea per author | Me too/undo records interest only; both interested opens the existing date/time editor; saving creates a separate Plan invitation |
 | Reminder | Existing personal device reminder, never a promise to remind both partners | Existing permission/scheduling feedback; no success until scheduling succeeds |
@@ -78,7 +101,7 @@ it does not currently attach a specific Plan reference.
 Home obtains a summary lease rather than the foreground chat owner. It never
 marks the room read, closes another owner's room, or uploads message previews to
 Django. The local summary excludes own messages, reactions, deleted events and
-Plan/Challenge reference cards. The latest-message row keeps its **New** marker.
+Plan/Challenge reference cards. The Message tab uses an unread indicator.
 Home and Moments both show the incoming message count on the Chat icon.
 The count uses the nearest local Matrix read receipt in timeline order and
 saturates at 99+. If the receipt is older than the visible page, only the count
@@ -89,28 +112,7 @@ Leaving Home releases only its own summary. An active conversation remains the
 owner; after it closes, a still-visible summary may resume. The existing Matrix
 encryption, upload, playback, reactions and reply paths remain in Chat.
 
-## Adaptive layout
-
-The column scrolls above the floating navigation. At large text, actions wrap,
-statistics stack, decoration yields space, and navigation becomes two columns
-with complete labels. The own-avatar plus is visually compact within a 44 dp
-target. Question wrapping is measured from the actual text rather than hard-coded
-for the example. Home adds no decorative motion, so reduced motion does not hide
-feedback or change a required interaction. Native accessibility/hardware checks
-still have the limits recorded in validation.
-
-The 11 November visual refinement preserves these routes and data contracts.
-Narrow screens use smaller portraits and gutters. The date sits on a curved
-dashed connection between partners, with its compact visible pill inside a
-48 dp target; private status controls also retain a 48 dp minimum height.
-The shared bottom navigation has smaller default icons/labels and padding while
-retaining its minimum touch targets and enlarged-text reflow.
-
-The follow-up UI QA aligns status bubbles, avatars and Moments labels in shared
-rows so wrapped labels cannot shift the portraits. Long question text takes the
-illustration's space when needed. Coming up has one View all entry for Plans &
-ideas rather than an extra Shared ideas row beneath a featured Plan. Existing
-navigation and data actions remain unchanged. See [QA evidence](../validation/home-couple-space/ui-qa-2026-11-11/README.md).
+## Previous checks
 
 The [13 November installed-app follow-up](../validation/home-couple-space/device-qa-2026-11-13/README.md)
 records keyboard, scrolling, accessibility-text and draft-return checks, including

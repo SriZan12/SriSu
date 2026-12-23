@@ -11,6 +11,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.*
 import com.srisu.srisu.features.explore.presentation.*
+import com.srisu.srisu.features.moments.MomentFixtures
+import com.srisu.srisu.features.moments.presentation.HomeMomentsState
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -60,6 +62,41 @@ class ExploreRenderTest {
             val bitmap=Bitmap.createBitmap(view.width,view.height,Bitmap.Config.ARGB_8888)
             view.draw(android.graphics.Canvas(bitmap));file.outputStream().use {bitmap.compress(Bitmap.CompressFormat.PNG,100,it)};bitmap.recycle()
         }
+    }
+    @Test fun momentsOnlyOfferRetryAfterAFailedOrMismatchedResponse() {
+        var state by androidx.compose.runtime.mutableStateOf(HomeMomentsState())
+        var active by androidx.compose.runtime.mutableStateOf(false)
+        compose.setContent {
+            SriSuTheme {
+                YouTwoPane(state, 3, active, { state = HomeMomentsState(loading = true) }) { _, _ ->
+                    androidx.compose.material3.Text("Gallery")
+                }
+            }
+        }
+        fun loading() {
+            compose.onNodeWithContentDescription("Loading Moments").assertIsDisplayed()
+            compose.onNodeWithText("Try again").assertDoesNotExist()
+            compose.onNodeWithText("Gallery").assertDoesNotExist()
+        }
+        loading()
+        compose.runOnIdle { active = true }
+        loading()
+        compose.runOnIdle { state = state.copy(loading = true) }
+        loading()
+        compose.runOnIdle { state = HomeMomentsState(home = MomentFixtures.home, fresh = true) }
+        compose.onNodeWithText("Gallery").assertIsDisplayed()
+        compose.runOnIdle { state = state.copy(loading = true) }
+        compose.onNodeWithText("Gallery").assertIsDisplayed()
+        compose.runOnIdle { state = state.copy(fresh = false, loading = false) }
+        loading()
+        compose.runOnIdle { state = state.copy(error = "Offline") }
+        compose.onNodeWithText("Offline").assertIsDisplayed()
+        compose.runOnIdle { active = false }
+        loading()
+        compose.runOnIdle { active = true; state = HomeMomentsState(home = MomentFixtures.home.copy(couple = null), fresh = true) }
+        compose.onNodeWithText("Refresh to see your Moments.").assertIsDisplayed()
+        compose.onNodeWithText("Try again").performClick()
+        loading()
     }
     @Test fun together()=render("together")
     @Test fun togetherEmpty()=render("together-empty",dark=true,fontScale=1.6f,small=true)

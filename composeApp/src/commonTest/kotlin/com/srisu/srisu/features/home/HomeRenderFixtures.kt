@@ -44,6 +44,9 @@ object HomeRenderFixtures {
     val longName = "Anastasia Radhakrishnan"
     val longQuestion = "What little thing could we make time for together this weekend, even if we only have an hour?"
     fun state(name: String): HomeUiState = when (name) {
+        "birthday" -> sparkHome.copy(couple = couple.copy(statuses = couple.statuses!!.copy(occasions = listOf("partner_birthday"))))
+        "anniversary" -> sparkHome.copy(couple = couple.copy(statuses = couple.statuses!!.copy(occasions = listOf("anniversary"))))
+        "valentine" -> sparkHome.copy(couple = couple.copy(statuses = couple.statuses!!.copy(occasions = listOf("valentine"))))
         "message" -> message
         "quiet" -> quiet
         "unpaired" -> unpaired

@@ -48,6 +48,31 @@ class HomeViewModelTest {
         }
     }
 
+    @Test fun coverRequiresCurrentMembershipAndDoesNotOpenTheMoment() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val moments = FakeMoments()
+        val vm = HomeViewModel(moments, FakeChallenges(), FakePlans(), MomentFixtures.sessions())
+        collect(vm)
+        try {
+            assertNull(vm.cover(3, 2))
+            vm.visible(true)
+            runCurrent()
+            assertEquals(MomentFixtures.partner, vm.cover(3, 2))
+            assertNull(vm.cover(3, 1))
+            assertNull(vm.cover(4, 2))
+            assertNull(vm.cover(3, 42))
+            assertEquals(0, moments.views)
+            vm.visible(false)
+            assertNull(vm.cover(3, 2))
+        } finally {
+            vm.visible(false)
+            vm.viewModelScope.cancel()
+            backgroundScope.cancel()
+            runCurrent()
+            Dispatchers.resetMain()
+        }
+    }
+
     @Test fun initialEntryReentryPollingAndMomentChangesRefreshSilently() = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         val moments = GatedMoments().apply { gate = CompletableDeferred() }
