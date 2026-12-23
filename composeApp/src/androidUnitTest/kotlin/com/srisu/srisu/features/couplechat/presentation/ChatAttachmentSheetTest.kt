@@ -60,7 +60,7 @@ class ChatAttachmentSheetTest {
                 }
             }
             listOf("Photos" to "photo", "Camera" to "camera", "Video" to "video", "Voice" to "voice",
-                "Spark" to "spark", "Challenge" to "challenge", "Plan" to "plan").forEach { (label, destination) ->
+                "Duet" to "spark", "Challenge" to "challenge", "Plan" to "plan").forEach { (label, destination) ->
                 compose.runOnIdle { shown = true }
                 compose.onNodeWithText(label).performClick()
                 compose.waitForIdle()

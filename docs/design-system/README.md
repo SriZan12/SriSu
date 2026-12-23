@@ -177,7 +177,17 @@ and Moments labels. Question artwork yields its column if the measured text
 would exceed three lines beside it; the text remains complete at the requested
 font scale. The default short-question layout is preserved. See [UI QA](../validation/home-couple-space/ui-qa-2026-11-11/README.md).
 
-## Questions (page 1:6)
+## Duets · Lovebirds
+
+The approved interactive study replaces the original board on page `1:6`.
+The local `duet_*.png` files are transparent exports of the study's six original
+bird illustrations, tab glyph and separate boat and heart layers, plus light and
+dark lake backgrounds. The browser grain filter was omitted. The hero preserves
+the 390 × 218 composition and uses the device motion scale. Keep the app's
+existing bottom bar, native insets and recovery access. Large type uses two mood
+columns and a scrollable seal notice. See [Duets](../flows/sparks.md).
+
+## Original Questions (page 1:6)
 
 `QuestionsStyle` scopes the approved Questions layout to white/lilac/warm surfaces,
 Satoshi typography and compact rounded geometry, reusing `HomeSpace` colours and

@@ -51,7 +51,7 @@ class HomeSparksViewModel(private val source: SparkSource, private val sessions:
     val latest = home?.active ?: home?.recent?.firstOrNull { it.revealed }
     Column(verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("Sparks", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            Text("Duets", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
             TextButton(onClick = { onOpen(null) }) { Text("Show more") }
         }
         HomeSparkCard(latest, { onOpen(latest?.id) })
@@ -62,7 +62,7 @@ class HomeSparksViewModel(private val source: SparkSource, private val sessions:
         Column(Modifier.fillMaxWidth().padding(MaterialTheme.spacing.large), verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small)) {
                 Icon(Icons.Outlined.AutoAwesome, null, tint = MaterialTheme.colorScheme.spark)
-                Text(if (active == null) "Sparks" else if (active.revealed) "Your latest Spark" else "Continue your Spark", style = MaterialTheme.typography.titleMedium)
+                Text(if (active == null) "Duets" else if (active.revealed) "Your latest Duet" else "Continue your Duet", style = MaterialTheme.typography.titleMedium)
             }
             Text(active?.question ?: "One question. Two perspectives. A little closer.", style = if (active == null) MaterialTheme.typography.bodyLarge else SriSuPartnerLinkTypography().headlineMedium)
             Text(if (active == null) "Deep · Memories · Playful · Future" else if (active.revealed) "Both answers are open" else "Open your private question", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
