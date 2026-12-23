@@ -4,6 +4,9 @@ import com.srisu.srisu.features.chat.matrix.*
 import com.srisu.srisu.features.couplechat.data.*
 import com.srisu.srisu.features.couplechat.presentation.*
 import kotlin.time.Instant
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
+import kotlin.time.Duration.Companion.seconds
 
 /** Local display identity only; all authorization remains in the Matrix repository. */
 internal const val PARTNER_DISPLAY_ID = -1L
@@ -32,25 +35,64 @@ internal fun MatrixChatMessage.toDisplay(room: MatrixChatRoomState, thumbnails: 
 }
 
 /** History, pagination, receipt changes and duplicate acknowledgements cannot start an effect. */
-internal class RomanticArrivalTracker(private val openedAt: Long = kotlin.time.Clock.System.now().toEpochMilliseconds()) {
+internal class RomanticArrivalTracker(
+    private val openedAt: Long = kotlin.time.Clock.System.now().toEpochMilliseconds(),
+    private val clock: TimeSource = TimeSource.Monotonic,
+) {
     private var room: String? = null
+    private var accountId: Long? = null
     private var baseline: Long? = null
     private val confirmed = mutableSetOf<String>()
-    fun accept(state: MatrixChatRoomState): List<RomanticEffect> {
-        if (room != state.roomId || state.availability !is MatrixChatAvailability.Ready) {
-            room = state.roomId; baseline = null; confirmed.clear()
+    // Matrix may deliver an event just before its room key. Retain only its ID and deadline.
+    private val waiting = mutableMapOf<String, TimeMark>()
+
+    fun accept(state: MatrixChatRoomState, prefs: GlowPrefs = GlowPrefs()): List<RomanticEffect> {
+        if (accountId != state.accountId || room != state.roomId || state.availability !is MatrixChatAvailability.Ready) {
+            accountId = state.accountId
+            room = state.roomId
+            baseline = null
+            confirmed.clear()
+            waiting.clear()
         }
         if (state.availability !is MatrixChatAvailability.Ready) return emptyList()
-        val sent = state.messages.filter { it.delivery == MatrixMessageDelivery.SENT }
-        if (baseline == null) {
-            baseline = maxOf(openedAt, sent.maxOfOrNull { it.timestampMillis } ?: 0L)
-            confirmed.addAll(sent.map { it.stableKey })
+        val account = state.accountId ?: return emptyList()
+        val start = baseline
+        if (start == null) {
+            baseline = state.messages.asSequence().filter { it.delivery == MatrixMessageDelivery.SENT }
+                .fold(openedAt) { time, item ->
+                    confirmed.add(item.stableKey)
+                    maxOf(time, item.timestampMillis)
+                }
             return emptyList()
         }
-        val result = sent.filter { confirmed.add(it.stableKey) && it.timestampMillis > baseline!! && !it.deleted && !it.unavailable }
-        return result.mapNotNull { message ->
-            val account = state.accountId ?: return@mapNotNull null
-            RomanticPhrases.match(message.body)?.let { RomanticEffect(account, state.roomId, message.id, it) }
+        if (prefs.mode == GlowMode.Off) waiting.clear()
+        else waiting.entries.removeAll { it.value.hasPassedNow() }
+        return buildList {
+            for (message in state.messages) {
+                if (message.delivery != MatrixMessageDelivery.SENT || message.timestampMillis <= start) continue
+                val key = message.stableKey
+                val fresh = confirmed.add(key)
+                if (!fresh && key !in waiting) continue
+                if (message.deleted || message.edited || prefs.mode == GlowMode.Off) {
+                    waiting.remove(key)
+                    continue
+                }
+                if (message.unavailable) {
+                    if (fresh) waiting[key] = clock.markNow() + 5.seconds
+                    continue
+                }
+                waiting.remove(key)
+                message.glow(prefs)?.let {
+                    add(RomanticEffect(account, state.roomId, message.id, RomanticIntensity.DEEP, it))
+                }
+            }
         }
     }
+}
+
+internal fun MatrixChatMessage.glow(prefs: GlowPrefs): GlowKind? = when {
+    prefs.mode == GlowMode.Off || edited || deleted || unavailable || delivery != MatrixMessageDelivery.SENT -> null
+    attachment != null || sparkReference != null || planReference != null || challengeReference != null -> null
+    momentReference != null -> GlowKind.KISS.takeUnless { momentReference.publicShare }
+    else -> prefs.match(body)
 }

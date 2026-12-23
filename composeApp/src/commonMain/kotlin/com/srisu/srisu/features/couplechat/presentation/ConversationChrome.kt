@@ -122,11 +122,14 @@ internal fun QuotePreview(
 internal fun ConversationComposer(
     state: ConversationState, busy: Boolean, recording: Boolean,
     onDraft: (String) -> Unit, onSend: () -> Unit, onAttach: () -> Unit, onCancelReply: () -> Unit,
-    voice: @Composable () -> Unit, onFocusChanged: (Boolean) -> Unit = {}, inputEnabled: Boolean = true, editId: String? = null, onCancelEdit: () -> Unit = {}, extras: @Composable ColumnScope.() -> Unit = {}
+    voice: @Composable () -> Unit, onFocusChanged: (Boolean) -> Unit = {}, inputEnabled: Boolean = true, editId: String? = null, onCancelEdit: () -> Unit = {}, focusRequest: Int = 0, extras: @Composable ColumnScope.() -> Unit = {}
 ) {
     val inputFocus = remember { FocusRequester() }
     val editor = key(editId) { com.srisu.srisu.components.rememberDraftEditor(state.draft) }
     LaunchedEffect(editId) { if (editId != null) inputFocus.requestFocus() }
+    LaunchedEffect(focusRequest) {
+        if (focusRequest > 0 && inputEnabled && !recording) inputFocus.requestFocus()
+    }
     var previousReply by remember { mutableStateOf(state.reply?.messageId) }
     LaunchedEffect(state.reply?.messageId) {
         if (state.reply != null && state.reply.messageId != previousReply && !recording) inputFocus.requestFocus()

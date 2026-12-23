@@ -26,6 +26,51 @@ code and tested contracts remain authoritative for Django authorization and
 provisioning. Matrix specifications and the selected SDK are authoritative for
 message transport semantics; this document does not redefine either protocol.
 
+## Afterglow on Pure
+
+The local implementation builds on frontend `ceea303` and backend `1d07c53`.
+The approved `srisu-chat-afterglow.html` demo supplies the reference for this
+pass. The Message page in Figma is `1:5`. The app uses real events and partner
+identity. The demo's sample conversations and automatic partner responses stay
+out of production.
+
+- Open **… → Chat wallpaper** for Rose valley (default, 72% strength), Pure,
+  seven other illustrated or patterned backgrounds and a personal photo. Art
+  uses the Between Us landscapes and exported demo decorations. **Chat theme**
+  still opens the existing Palette grid. Bubble colors and artwork are separate.
+- A personal photo uses the native single-photo picker, stays in memory and
+  never enters the attachment draft. Forgetting it or closing the room clears
+  it. On reopening after a personal photo, the background is Pure.
+- Open **… → Love effects** or use Quick Share. Auto plays one bounded effect
+  for a newly confirmed eligible message. A live event can wait up to five
+  seconds for local decryption. History and late key recovery stay quiet. Gentle and zero motion scale show
+  a still. Off suppresses effects and replay. **Our words** associates one
+  exact phrase with a local effect. Its mapping, wallpaper choice, strength
+  and mode use session storage scoped to the viewing account and room.
+  Neither the mapping nor rendered effects go to Django or Matrix. **Use**
+  fills an empty draft. **Send a hug** sends ordinary encrypted text.
+- Open a card to load authorized details. The sheet owns the existing feature
+  model for its lifetime, checks account, room, couple and object identity,
+  and releases its subscriptions on dismissal. The chat list makes no
+  per-row Spark, Plan or Challenge requests. It cannot claim a live state
+  before a detail read. The header offers the latest loaded activity of each
+  kind or the corresponding catalogue. Moment links retain their expiry and
+  access checks.
+- Spark submissions use the existing encrypted envelope and reveal rules.
+  A date can be accepted in chat. **Another time** opens the existing plan
+  editor. The music challenge uses two illustrated sleeves and reads songs
+  from visible, confirmed replies to that card with the musical-note prefix.
+  Users review and send their own song in the composer, then confirm the
+  challenge separately. A missing reply in the loaded window does not prove
+  the other partner has not participated.
+- No API, notification payload, server migration or synchronized wallpaper
+  is required. Inline details use sheets instead of a persistent floating
+  activity panel so long conversations and the keyboard keep their space.
+
+Coverage lives in `AfterglowTest`, `AfterglowActivityTest`,
+`SecureChatRenderTest` and `SecureChatIosRenderTest`. They use synthetic
+fixtures. Live device and server checks are separate.
+
 ## Pure conversation appearance (2026-10-28)
 
 The visible conversation now defaults to the approved **Pure** preview: white light

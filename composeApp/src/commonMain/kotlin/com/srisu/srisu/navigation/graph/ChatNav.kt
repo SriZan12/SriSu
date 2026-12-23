@@ -191,6 +191,7 @@ fun NavGraphBuilder.chatGraph(controller: NavController) {
                 onDispose { vm.leaveDestination() }
             }
             SecureChatScreen(viewModel = vm, onBack = nav::back, initialMessageId = route.messageId,
+                onReschedule = { nav.open(com.srisu.srisu.features.plans.navigation.PlansDestination(it, fromChat = true, edit = true)) },
                 onOpenPlans = { nav.open(com.srisu.srisu.features.plans.navigation.PlansDestination(it, fromChat = true)) },
                 onOpenChallenges = { nav.open(com.srisu.srisu.features.challenges.navigation.ChallengesDestination(it, fromChat = true)) },
                 onOpenSparks = { nav.open(com.srisu.srisu.features.sparks.navigation.SparksDestination(it, fromChat = true)) },

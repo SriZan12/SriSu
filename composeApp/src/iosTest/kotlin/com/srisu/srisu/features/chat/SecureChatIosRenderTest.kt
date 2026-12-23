@@ -59,6 +59,9 @@ class SecureChatIosRenderTest {
         const val HEIGHT_PX = 844 * SCALE
     }
 
+    @Test fun afterglow() = render("afterglow", ChatFixtures.afterglow())
+    @Test fun afterglowDark() = render("afterglow-dark", ChatFixtures.afterglow(), dark = true, width = 320, height = 568, fontScale = 1.5f)
+
     private fun render(name: String, state: MatrixChatRoomState, theme: ChatThemePreset = ChatThemePreset.PURE, dark: Boolean = false, fontScale: Float = 1f, draft: String = "", width: Int = 390, height: Int = 844, partner: com.srisu.srisu.features.chat.matrix.ChatPartnerIdentity = ChatFixtures.partner, openShare: Boolean = false, openAppearance: Boolean = false, options: String? = null, edit: Boolean = false) =
         runSkikoComposeUiTest(size = Size(width * SCALE, height * SCALE), density = Density(SCALE, fontScale)) {
             com.srisu.srisu.features.couplechat.presentation.NativeChatMediaRuntime.installFactory { LayoutOnlyMedia() }
@@ -76,6 +79,19 @@ class SecureChatIosRenderTest {
                 val label = if (message.attachment?.kind == "video") "Video preview" else "Photo preview"
                 waitUntil(timeoutMillis = 5_000) { onAllNodesWithContentDescription(label).fetchSemanticsNodes().isNotEmpty() }
             }
+            if (name.startsWith("afterglow")) {
+                onNodeWithText("Replay hearts").performScrollTo().performClick()
+                waitForIdle()
+                onNodeWithText("Send a hug").performScrollTo().assertIsDisplayed()
+                onNodeWithContentDescription("Chat appearance").performClick()
+                onNodeWithText("Chat wallpaper").performScrollTo().performClick()
+                onNodeWithText("Moon garden").performScrollTo().performClick()
+                onNodeWithContentDescription("Chat appearance").performClick()
+                onNodeWithText("Love effects").performScrollTo().performClick()
+                onNodeWithText("Gentle").performClick().assertIsSelected()
+                onNodeWithText("Done").performScrollTo().performClick()
+                waitForIdle()
+            }
             if (openShare) {
                 onNodeWithContentDescription("Attach or share").performClick()
                 waitForIdle()
@@ -85,6 +101,7 @@ class SecureChatIosRenderTest {
             }
             if (openAppearance) {
                 onNodeWithContentDescription("Chat appearance").performClick()
+                onNodeWithText("Chat theme").performScrollTo().performClick()
                 waitForIdle()
                 onNodeWithTag("chat-theme-${theme.id}").assertIsSelected()
                 if (fontScale >= 1.3f) onNodeWithTag("chat-theme-dawn").performScrollTo().assertIsDisplayed()

@@ -74,6 +74,7 @@ internal object RomanticPhrases {
     }
 }
 
-internal data class RomanticEffect(val accountId: Long, val roomId: String, val messageId: String, val intensity: RomanticIntensity) {
+internal data class RomanticEffect(val accountId: Long, val roomId: String, val messageId: String, val intensity: RomanticIntensity,
+    val kind: GlowKind = GlowKind.LOVE, val manual: Boolean = false) {
     val seed: Int get() = messageId.hashCode()
 }

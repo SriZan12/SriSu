@@ -100,6 +100,7 @@ class SecureChatRenderTest {
             }
             if (openAppearance) {
                 compose.onNodeWithContentDescription("Chat appearance").performClick()
+                compose.onNodeWithText("Chat theme").performScrollTo().performClick()
                 compose.waitForIdle()
             }
             interact(repository)
@@ -157,6 +158,52 @@ class SecureChatRenderTest {
         compose.onNodeWithContentDescription("Attach or share").assertDoesNotExist()
     }
 
+    @Test fun afterglowMidFlight() = render("afterglow-hearts", ChatFixtures.afterglow()) {
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithText("Replay hearts").performClick()
+        compose.mainClock.advanceTimeBy(1550)
+    }
+
+    @Test fun afterglowDefaultsCanBeTurnedOff() = render("afterglow-muted", ChatFixtures.afterglow()) { repo ->
+        compose.onNodeWithContentDescription("Chat appearance").performClick()
+        compose.onNodeWithText("Chat wallpaper").performClick()
+        compose.onNodeWithText("Pure").performClick()
+        compose.onNodeWithContentDescription("Chat appearance").performClick()
+        compose.onNodeWithText("Love effects").performClick()
+        compose.onNodeWithText("Off").performClick()
+        compose.onNodeWithText("Done").performScrollTo().performClick()
+        compose.onNodeWithText("Replay hearts").assertDoesNotExist()
+        kotlin.test.assertTrue(repo.sent.isEmpty())
+    }
+
+    @Test fun afterglowPapers() = render("afterglow-gallery", ChatFixtures.pure().copy(accountId = 1)) {
+        compose.onNodeWithContentDescription("Chat appearance").performClick()
+        compose.onNodeWithText("Chat wallpaper").performClick()
+        compose.onNodeWithText("Rose valley").assertIsSelected()
+    }
+
+    @Test fun afterglowEffects() = render("afterglow-effects", ChatFixtures.pure().copy(accountId = 1), openShare = true) {
+        compose.onNodeWithText("Love effects").performScrollTo().performClick()
+        compose.onNodeWithText("Gentle").performClick().assertIsSelected()
+        compose.onNodeWithText("Heart glow").assertIsDisplayed()
+    }
+
+    @Test fun afterglowDraft() = render("afterglow-draft", ChatFixtures.empty().copy(accountId = 1),
+        qualifiers = "w320dp-h568dp-xhdpi", fontScale = 1.6f) { repo ->
+        compose.onNodeWithContentDescription("Chat appearance").performClick()
+        compose.onNodeWithText("Love effects").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Add I miss you to draft").performScrollTo().performClick()
+        compose.onNodeWithText("I miss you").assertIsDisplayed()
+        kotlin.test.assertTrue(repo.sent.isEmpty())
+    }
+
+    @Test fun afterglowReplayAndHug() = render("afterglow-hug", ChatFixtures.afterglow()) { repo ->
+        compose.onNodeWithText("Replay hearts").performClick()
+        compose.onNodeWithText("Send a hug").performClick()
+        compose.waitForIdle()
+        kotlin.test.assertEquals(listOf("Sending you a hug 🤍"), repo.sent)
+    }
+
     @Test fun themePickerPure() = render("theme-picker-pure", ChatFixtures.pure(), qualifiers = "w393dp-h760dp-xhdpi", openAppearance = true) {
         ChatThemePreset.entries.forEach { compose.onNodeWithTag("chat-theme-${it.id}").assertIsDisplayed() }
         compose.onNodeWithTag("chat-theme-pure").assertIsSelected()
@@ -181,6 +228,7 @@ class SecureChatRenderTest {
         compose.onNodeWithContentDescription("Close theme picker").performClick()
         compose.onNodeWithContentDescription("Message").assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString("Keep this draft")))
         compose.onNodeWithContentDescription("Chat appearance").performClick()
+        compose.onNodeWithText("Chat theme").performScrollTo().performClick()
         compose.onNodeWithTag("chat-theme-calm").assertIsSelected()
         compose.onNodeWithText("Apply theme").assertIsNotEnabled()
         kotlin.test.assertTrue(repository.sent.isEmpty())
@@ -191,6 +239,7 @@ class SecureChatRenderTest {
         compose.onNodeWithTag("chat-theme-picker").assertDoesNotExist()
         compose.onNodeWithContentDescription("Message").assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString("Keep this draft")))
         compose.onNodeWithContentDescription("Chat appearance").performClick()
+        compose.onNodeWithText("Chat theme").performScrollTo().performClick()
         compose.onNodeWithTag("chat-theme-dawn").assertIsSelected()
         compose.onNodeWithText("Apply theme").assertIsNotEnabled()
         kotlin.test.assertTrue(repository.sent.isEmpty())
