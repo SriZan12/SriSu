@@ -25,6 +25,16 @@ fun NavGraphBuilder.sparkGraph(controller: NavController) {
             onNavigate = { next, selection -> nav.open(SparksDestination(fromChat = route.fromChat, page = next.name, selection = selection)) },
             onSession = { nav.open(SparksDestination(it, fromChat = route.fromChat)) },
             onConnect = { nav.open(ChatNav.PartnerFlow) }, onInvitations = { nav.open(ChatNav.PartnerRequests) },
+            onBrowse = { nav.switchTab(com.srisu.srisu.navigation.graph.HomeNavigation.Questions) },
+            onFollow = { session ->
+                val preset = "duet:" + session.questionId
+                if (route.fromChat) {
+                    runCatching { controller.getBackStackEntry<ChatNav.CoupleConversation>() }.getOrNull()
+                        ?.savedStateHandle?.set("duetFollow", preset)
+                }
+                nav.conversation(route.fromChat, ChatNav.CoupleConversation(roomId = session.roomId,
+                    origin = "spark", messageId = session.cardEventId.takeIf(String::isNotBlank), draftPreset = preset))
+            },
             onChatSession = { session -> nav.conversation(route.fromChat, ChatNav.CoupleConversation(origin = "spark", messageId = session?.cardEventId?.takeIf(String::isNotBlank))) })
     }
 }

@@ -41,11 +41,13 @@ class SparkRenderTest {
         renderLoader=ImageLoader.Builder(compose.activity).allowHardware(false).build()
         SingletonImageLoader.setUnsafe(renderLoader!!)
         if(small) RuntimeEnvironment.setQualifiers("w320dp-h568dp-xhdpi")
-        compose.mainClock.autoAdvance=false
+        compose.mainClock.autoAdvance=true
         compose.setContent {
-            CompositionLocalProvider(androidx.compose.ui.platform.LocalInspectionMode provides true) {org.jetbrains.compose.resources.PreviewContextConfigurationEffect()}
+            CompositionLocalProvider(androidx.compose.ui.platform.LocalInspectionMode provides true) {
+            org.jetbrains.compose.resources.PreviewContextConfigurationEffect()
             val density=LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density,fontScale)) {SriSuTheme(darkTheme=dark) {androidx.compose.material3.Surface {SparkRenderFixture(name)}}}
+            }
         }
         compose.mainClock.advanceTimeBy(500)
         compose.waitForIdle()
@@ -71,6 +73,7 @@ class SparkRenderTest {
     @Test fun smallestTwoHundredPercent()=render("catalogue-active-small-200",fontScale=2f,small=true)
     @Test fun partnerAnsweredLargeText()=render("partner-small",fontScale=2f,small=true)
     @Test fun smallDefault()=render("decks-small",small=true)
+    @Test fun lovebirds()=render("lovebirds")
     @Test fun decks()=render("decks")
     @Test fun catalogueWithActiveSpark() {
         render("catalogue-active")

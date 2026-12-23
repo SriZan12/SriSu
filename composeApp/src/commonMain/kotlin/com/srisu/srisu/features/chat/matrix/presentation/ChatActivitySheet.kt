@@ -24,7 +24,7 @@ import com.srisu.srisu.features.chat.matrix.MatrixMessageDelivery
 import com.srisu.srisu.features.couplechat.presentation.*
 import com.srisu.srisu.features.moments.presentation.MomentLifecycle
 import com.srisu.srisu.features.plans.presentation.*
-import com.srisu.srisu.features.sparks.presentation.SparkViewModel
+import com.srisu.srisu.features.sparks.presentation.*
 import com.srisu.srisu.theme.*
 import org.jetbrains.compose.resources.painterResource
 import org.koin.compose.viewmodel.koinViewModel
@@ -53,7 +53,7 @@ internal fun ChatActivitySheet(
     val plan = message.planReference
     val challenge = message.challengeReference
     val title = when {
-        spark != null -> "A little Spark"
+        spark != null -> "A Duet"
         plan != null -> "Our date"
         else -> "Challenge"
     }
@@ -72,7 +72,7 @@ internal fun ChatActivitySheet(
                         val state by vm.state.collectAsState()
                         LaunchedEffect(vm) { vm.open(spark.id) }
                         MomentLifecycle(vm::visible)
-                        val session = state.session?.takeIf { it.id == spark.id && it.couple == spark.couple &&
+                        val session = state.session?.takeIf { it.deck != INTIMACY && it.id == spark.id && it.couple == spark.couple &&
                             it.roomId == room && state.account == account }
                         if (ActivityReady(session != null, state.loading, state.error) { vm.refresh() } && session != null) {
                             Image(painterResource(Res.drawable.glow_pair), null, Modifier.align(Alignment.CenterHorizontally).width(108.dp))
@@ -81,22 +81,24 @@ internal fun ChatActivitySheet(
                                 session.revealed && state.answers.size == 2 -> {
                                     state.answers.forEach { (id, answer) ->
                                         Text(if (id == account) "You" else partner, style = MaterialTheme.typography.labelLarge)
-                                        Text(answer, Modifier.fillMaxWidth().background(MaterialTheme.chatColors.sparkSurface,
+                                        Text(state.pretty(answer), Modifier.fillMaxWidth().background(MaterialTheme.chatColors.sparkSurface,
                                             MaterialTheme.shapes.large).padding(14.dp))
                                     }
                                 }
                                 !session.open -> Text(when {
-                                    !session.revealed -> "This Spark has ended."
-                                    state.keyError -> "Open the full Spark to recover your answers."
+                                    !session.revealed -> "This Duet has ended."
+                                    state.keyError -> "Open the full Duet to recover your answers."
                                     else -> "Opening your answers…"
                                 })
                                 session.submitted(account) -> Text("Waiting for $partner to answer.")
                                 else -> {
+                                    PickOptions(state, vm::pick)
                                     OutlinedTextField(state.draft.text, vm::draft, Modifier.fillMaxWidth(), minLines = 2,
                                         maxLines = 5, enabled = state.canEdit, label = { Text("Your answer") })
+                                    PrivateGuess(state, partner, vm::guess)
                                     Text("Your answers stay private until you both answer.", style = MaterialTheme.typography.bodySmall)
                                     Button(vm::submit, Modifier.fillMaxWidth(), enabled = state.fresh && state.secure &&
-                                        !state.busy && state.draft.text.isNotBlank()) {
+                                        !state.busy && (state.reply() != null || state.draft.envelope != null)) {
                                         Text(if (state.draft.envelope != null) "Retry answer" else if (session.submittedBy.isEmpty()) "Answer" else "Answer & reveal")
                                     }
                                     if (!state.secure) Text(state.secureMessage ?: "Connecting to secure chat…")
@@ -161,7 +163,7 @@ internal fun ChatActivitySheet(
                 FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     TextButton({ discuss(null) }, enabled = canDiscuss) { Text("Discuss") }
                     TextButton(full) { Text(when {
-                        spark != null -> "Full Spark"
+                        spark != null -> "Open Duet"
                         plan != null -> "View plan"
                         else -> "View challenge"
                     }) }

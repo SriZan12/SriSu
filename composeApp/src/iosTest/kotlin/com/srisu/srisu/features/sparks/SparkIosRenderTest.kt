@@ -17,6 +17,10 @@ import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
 import platform.Foundation.*
 import kotlin.test.Test
+import androidx.compose.runtime.mutableStateOf
+import com.srisu.srisu.features.sparks.presentation.SparkContent
+import com.srisu.srisu.features.sparks.presentation.SparkState
+import kotlin.test.assertEquals
 
 /** iOS simulator Compose runtime, synthetic data; does not exercise native picker/camera. */
 @OptIn(ExperimentalTestApi::class)
@@ -57,6 +61,31 @@ class SparkIosRenderTest {
     @Test fun smallestTwoHundredPercent()=render("catalogue-active-small-200",fontScale=2f,small=true)
     @Test fun partnerAnsweredLargeText()=render("partner-small",fontScale=2f,small=true)
     @Test fun smallDefault()=render("decks-small",small=true)
+    @Test fun smallPhoneReplyAndSkipConfirmation() {
+        val session = SparkFixtures.session
+        val state = mutableStateOf(SparkState(home = SparkFixtures.home, session = session,
+            account = 1, loading = false, fresh = true, secure = true))
+        var skipped = 0
+        runSkikoComposeUiTest(size = Size(640f, 1136f), density = Density(2f, 1.5f)) {
+            setContent {
+                SriSuTheme(darkTheme = false) {
+                    SparkContent(state.value, {}, {}, {}, {},
+                        { state.value = state.value.copy(draft = state.value.draft.copy(text = it)) },
+                        {}, { skipped++ }, {}, {}, {}, {})
+                }
+            }
+            onNodeWithTag("question-primary").assertIsNotEnabled()
+            val field = onNodeWithTag("question-answer")
+            field.performScrollTo().performTextInput("A quiet walk")
+            field.assertTextContains("A quiet walk")
+            onNodeWithTag("question-primary").assertIsEnabled()
+            onNodeWithText("Skip this Duet").performScrollTo().performClick()
+            onNodeWithText("Skip for both of you?").assertIsDisplayed()
+            assertEquals(0, skipped)
+        }
+    }
+    @Test fun lovebirds()=render("lovebirds")
+    @Test fun lovebirdsDark()=render("lovebirds-small",dark=true,small=true)
     @Test fun decks()=render("decks")
     @Test fun answer()=render("answer")
     @Test fun waiting()=render("waiting")

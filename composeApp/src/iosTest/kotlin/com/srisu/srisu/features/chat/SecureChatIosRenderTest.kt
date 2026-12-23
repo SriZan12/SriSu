@@ -96,7 +96,7 @@ class SecureChatIosRenderTest {
                 onNodeWithContentDescription("Attach or share").performClick()
                 waitForIdle()
                 if (fontScale >= 1.3f) onNodeWithText("Plan").performScrollTo().assertIsDisplayed()
-                else listOf("Photos", "Camera", "Video", "Voice", "Spark", "Challenge", "Plan").forEach { onNodeWithText(it).assertIsDisplayed() }
+                else listOf("Photos", "Camera", "Video", "Voice", "Duet", "Challenge", "Plan").forEach { onNodeWithText(it).assertIsDisplayed() }
                 onNodeWithContentDescription("Close share menu").assertIsDisplayed()
             }
             if (openAppearance) {

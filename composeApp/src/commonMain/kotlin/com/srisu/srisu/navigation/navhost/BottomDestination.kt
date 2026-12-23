@@ -17,7 +17,7 @@ internal fun AppNavigator.openMomentsChat(linked: Boolean) =
 
 enum class BottomDestination(val icon: DrawableResource, val label: String, val route: Route) {
     HOME(Res.drawable.discover_home, "Home", HomeNavigation.Home),
-    QUESTIONS(Res.drawable.discover_questions, "Questions", HomeNavigation.Questions),
+    QUESTIONS(Res.drawable.duet_nav, "Duets", HomeNavigation.Questions),
     MOMENTS(Res.drawable.discover_moments, "Moments", HomeNavigation.Explore),
     PROFILE(Res.drawable.discover_profile, "Profile", ProfileNav.EditProfile);
 

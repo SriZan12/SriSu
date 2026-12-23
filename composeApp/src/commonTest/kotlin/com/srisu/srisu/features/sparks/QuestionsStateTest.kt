@@ -31,6 +31,32 @@ class QuestionsStateTest {
             return if (failDetail) throw SparkRequestFailure(null, "Offline") else NetworkAPIResult.Success(session)
         }
     }
+    @Test fun returningToAPrivateRoundRequiresARefetch() = runTest {
+        val source = Source().apply {
+            session = session.copy(deck = INTIMACY, questionId = "intimacy-1-v2")
+            snapshot = snapshot.copy(intimacy = DuetAccess(true, true, true),
+                decks = snapshot.decks + SparkDeck(INTIMACY, "Intimacy", "", listOf(
+                    SparkQuestion(session.questionId, INTIMACY, session.question))))
+        }
+        val vm = SparkViewModel(source, FakeSparkMatrix(), MomentFixtures.sessions())
+        vm.open(source.session.id)
+        vm.visible(true)
+        runCurrent()
+        assertEquals(INTIMACY, vm.state.value.session?.deck)
+        vm.draft("Synthetic")
+        vm.visible(false)
+        assertNull(vm.state.value.session)
+        assertTrue(vm.state.value.draft.text.isEmpty())
+        assertFalse(vm.state.value.home!!.decks.any { it.id == INTIMACY })
+        source.failDetail = true
+        vm.visible(true)
+        runCurrent()
+        assertNull(vm.state.value.session)
+        assertTrue(vm.state.value.answers.isEmpty())
+        assertNotNull(vm.state.value.error)
+        vm.viewModelScope.cancel()
+    }
+
     @Test fun sharedDailyDoesNotOpenPrivateEditorAndPollsOnlyWhileVisible() = runTest {
         val source = Source(); val vm = SparkViewModel(source, FakeSparkMatrix(), MomentFixtures.sessions())
         vm.open(null, daily = true); runCurrent()
