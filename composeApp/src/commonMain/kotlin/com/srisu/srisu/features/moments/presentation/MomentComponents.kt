@@ -85,3 +85,6 @@ import com.srisu.srisu.theme.spacing
         }
     }
 }
+
+/** Android edge-to-edge icons must contrast with the media rather than the app theme. */
+@Composable internal expect fun MomentSystemBars(lightTop: Boolean, lightBottom: Boolean)

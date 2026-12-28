@@ -15,6 +15,32 @@ class MomentSelectedSequenceTest {
     @AfterTest fun after() {Dispatchers.resetMain()}
     private fun publicMoment(id:Long)=MomentFixtures.partner.copy(id=id,visibility="public",canReply=false)
 
+    @Test fun swipingAndJumpingAcrossPostsKeepsTheSelectedFrameAndCreator()=runTest(dispatcher) {
+        val sequence=listOf(7L,8L).map { id ->
+            publicMoment(id).copy(photos=List(3){MomentFixtures.photo.copy(id=id*10+it,order=it)})
+        }
+        val source=object:FakeMoments() {
+            override suspend fun sequence(couple:Long,creator:Long?,cursor:String?):MomentResult<MomentPage> =
+                NetworkAPIResult.Success(MomentPage(sequence + MomentFixtures.mine.copy(id=9)))
+            override suspend fun get(id:Long):MomentResult<Moment> = NetworkAPIResult.Success(sequence.single { it.id==id })
+        }
+        val vm=MomentViewerViewModel(source,MomentFixtures.sessions())
+        try {
+            vm.open(7,3,2);vm.active(true);runCurrent()
+            assertEquals(6,vm.state.value.frames.size)
+            vm.move(5);runCurrent()
+            assertEquals(8L,vm.state.value.moment?.id)
+            assertEquals(2,vm.state.value.photo)
+            vm.move(-2);runCurrent()
+            vm.move(-1);runCurrent()
+            assertEquals(7L,vm.state.value.moment?.id)
+            assertEquals(2,vm.state.value.photo)
+            vm.active(false)
+            assertTrue(vm.state.value.frames.isEmpty())
+            assertNull(vm.state.value.bytes)
+        } finally {vm.viewModelScope.cancel()}
+    }
+
     private fun paginatedSource()=object:FakeMoments() {
         override suspend fun get(id:Long):MomentResult<Moment> = NetworkAPIResult.Success(publicMoment(id))
         override suspend fun sequence(couple:Long,creator:Long?,cursor:String?):MomentResult<MomentPage> =

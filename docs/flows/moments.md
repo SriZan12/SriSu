@@ -1098,3 +1098,36 @@ No API changes or new migrations are part of this update.
 - The five layouts use local high-density exports of the Figma icons, shared
   Back control, native system chrome and the app’s derived dark surfaces.
   The board contains drawn paths without wired prototype actions.
+
+## Postcards and Afterlight
+
+The approved reference for these two screens is the combined interactive
+`moments-postcards-afterlight.html` demo. Figma pages 1:3 and 1:7 are
+historical context for the surrounding flows. The camera and mountain scene
+are raster exports of the demo artwork. The system bars and text metrics use
+the platform and SriSu theme. The local starting points are frontend
+`6083d410` and backend `9453e8c4`.
+
+- New Moment opens on the illustrated postcard. Library and Camera offer the
+  existing native photo and video flows. A pen also permits writing before
+  picking media. Swipe the card or select a thumbnail to change items. Adjust
+  edits Full, Fill, aspect, zoom and pan. Fill uses the actual postcard bounds.
+  Reorder and removal apply to the selected draft item. Caption and audience
+  belong to the whole post. Only Apply changes the saved crop.
+- The audience defaults to the couple. Public posting requires confirmation
+  before publication. Retry of a previously submitted draft checks that same
+  publication. The existing staging, 24-hour expiry, processing and retry
+  contracts are unchanged. The published post replaces the composer.
+- Afterlight uses a sampled wash and fits the media without cropping. Drag
+  horizontally, use thumbnails, or tap the image for the larger viewer.
+  Both pagers use the demo's 310 ms easing for settling. Reduced motion
+  disables automatic advance. Only a presented photo, text-only post or
+  first video frame qualifies for the existing receipt. Previews do not.
+- The creator sees partner receipt and chat actions. Partners can react or
+  open the existing encrypted conversation with a Moment reference.
+  Public visitors retain the couple page, Faves/follow and private
+  appreciation flows. Expiry, backgrounding and session changes clear media.
+- A new optional `photos[].preview_url` points at the same access-controlled
+  photo resource with `?preview=1`. Deploy the backend first for thumbnails.
+  No migration or worker change is needed. On older servers the selected
+  image still loads and neighbouring items have icons until opened.

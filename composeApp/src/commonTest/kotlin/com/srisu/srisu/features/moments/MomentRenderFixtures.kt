@@ -50,11 +50,13 @@ import com.srisu.srisu.features.moments.presentation.*
             val moment=(if(mine) MomentFixtures.mine else MomentFixtures.partner).copy(
                 visibility=if(public) "public" else "private", canReply=!mine && !public,
                 caption=if(name.contains("long")) "One small part of today. ".repeat(12) else "The quiet part of our morning.")
-            val state=MomentViewerState(moment=moment,bytes=MomentFixtures.image,loading=false,fresh=true,
+            var position by remember { mutableIntStateOf(0) }
+            val sequence=if(name.contains("swipe")) moment.copy(photos=List(3){MomentFixtures.photo.copy(id=21L+it,order=it,previewUrl="preview-$it")}) else moment
+            val state=MomentViewerState(moment=sequence,photo=position,hasPrevious=position>0,hasNext=position<sequence.photos.lastIndex,bytes=MomentFixtures.image,loading=false,fresh=true,
                 unavailable=if(name.contains("expired")) "expired" else if(name.contains("unavailable")) "unavailable" else null,
                 captionDraft=if(name.contains("edit")) moment.caption else null,
                 note=if(name.contains("typing")) "Such a lovely place. Thank you for sharing this." else "")
-            MomentViewerContent(state,{},{},{},{},{},{},{},{},{},{},{})
+            MomentViewerContent(state,{},{},{position=(position+it).coerceIn(0,sequence.photos.lastIndex)},{},{},{},{},{},{},{},{},avatar=source)
         }
     }
 }

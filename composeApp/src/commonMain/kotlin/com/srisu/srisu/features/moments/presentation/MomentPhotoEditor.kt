@@ -69,7 +69,7 @@ private fun photoFrame(size: IntSize, aspect: Double): Rect {
 /** Both the editor and composer draw the same source rectangle that the server will publish. */
 @Composable internal fun MomentFramedPhoto(
     pixels: MomentPhotoPixels, crop: MomentCrop, description: String, modifier: Modifier,
-    onCrop: (((MomentCrop) -> MomentCrop) -> Unit)? = null,
+    paper: Boolean = false, onCrop: (((MomentCrop) -> MomentCrop) -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     val bitmap = pixels.bitmap
@@ -94,7 +94,7 @@ private fun photoFrame(size: IntSize, aspect: Double): Rect {
             }
         }
     }
-    Box(modifier.background(colors.mediaBackground).onSizeChanged { bounds = it }.then(gesture).semantics {
+    Box(modifier.then(if (paper) Modifier else Modifier.background(colors.mediaBackground)).onSizeChanged { bounds = it }.then(gesture).semantics {
         contentDescription = description
         stateDescription = if (bitmap != null) "Photo ready" else if (pixels.failed) "Photo unavailable" else "Photo loading"
         if (onCrop != null && bitmap != null) customActions = listOf(
@@ -149,7 +149,7 @@ private fun photoFrame(size: IntSize, aspect: Double): Rect {
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable internal fun MomentPhotoEditor(
     photo: LocalMomentPhoto, image: suspend (String) -> ByteArray?, initial: MomentCrop?,
-    onCancel: () -> Unit, onApply: (MomentCrop?) -> Unit,
+    fillAspect: Double = 1.5, onCancel: () -> Unit, onApply: (MomentCrop?) -> Unit,
 ) {
     val space = MaterialTheme.spacing
     val pixels = rememberMomentPixels(photo, image)
@@ -188,7 +188,12 @@ private fun photoFrame(size: IntSize, aspect: Double): Rect {
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(space.small)) {
                             val ratios = listOf(stringResource(Res.string.moment_crop_original) to sourceAspect, "1:1" to 1.0, "4:5" to .8, "16:9" to (16.0 / 9))
-                            ratios.forEach { (label, ratio) ->
+                            FilterChip(selected = crop.full, onClick = { update(MomentCrop.Full) }, enabled = bitmap != null,
+                                label = { Text(stringResource(Res.string.moment_crop_full)) },
+                                modifier=Modifier.testTag("moment-photo-full"), colors=sriSuFilterChipColors())
+                            TextButton(onClick = { update(MomentCrop.centered(sourceAspect, fillAspect)) }, enabled = bitmap != null,
+                                modifier = Modifier.testTag("moment-photo-fill")) { Text(stringResource(Res.string.moment_crop_fill)) }
+                            ratios.drop(1).forEach { (label, ratio) ->
                                 FilterChip(selected = kotlin.math.abs(crop.aspect(sourceAspect) - ratio) < .001,
                                     onClick = { update(MomentCrop.centered(sourceAspect, ratio)) }, enabled = bitmap != null,
                                     label = { Text(label) }, modifier = Modifier.heightIn(min = space.touchTarget).testTag("moment-crop-ratio-$label"), colors = sriSuFilterChipColors())

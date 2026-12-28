@@ -85,6 +85,7 @@ class MomentVideoTransportIntegrationTest {
             }
             assertEquals(1,videoAlerts.size) // Idempotent publish does not duplicate the notification.
             assertTrue(videoAlerts.single().getValue("title").jsonPrimitive.content.endsWith(" shared a video moment"))
+            assertNotNull(partner.image(assertNotNull(received.photos.single().previewUrl)))
             assertNotNull(partner.image(received.photos.single().image))
             val access = assertNotNull(assertIs<NetworkAPIResult.Success<MomentPlayback?>>(partner.playback(video)).response)
             assertTrue(access.url.endsWith("/master.m3u8"))
