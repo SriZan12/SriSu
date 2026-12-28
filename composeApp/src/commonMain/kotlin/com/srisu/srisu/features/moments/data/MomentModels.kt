@@ -11,7 +11,8 @@ import kotlinx.serialization.Serializable
 @Serializable data class MomentHome(val user: MomentPerson, val couple: MomentCouple? = null,
     @SerialName("server_time") val serverTime: String)
 @Serializable data class MomentPhoto(val id: Long, val image: String, val order: Int = 0,
-    val width: Int? = null, val height: Int? = null, val video: MomentVideoInfo? = null)
+    val width: Int? = null, val height: Int? = null, val video: MomentVideoInfo? = null,
+    @SerialName("preview_url") val previewUrl: String? = null)
 @Serializable data class Moment(
     val id: Long, val couple: Long, @SerialName("created_by") val createdBy: Long,
     val creator: MomentPerson, val caption: String = "", val visibility: String = "private",

@@ -106,7 +106,9 @@ class MomentVideoDeviceTest {
         compose.onNodeWithTag("moment-share").assertIsDisplayed().assertIsEnabled()
         compose.onNodeWithTag("moment-photo-crop").assertDoesNotExist()
         visibleControl("Play video").assertIsDisplayed()
-        visibleControl("Add video").assertIsDisplayed()
+        visibleControl("Add photos or videos").assertIsDisplayed().performClick()
+        compose.onNodeWithText("Choose a video", substring=true).assertIsDisplayed()
+        compose.onNodeWithText("Cancel").performClick()
         visibleControl("Play video").performClick()
         compose.waitUntil(10_000) {
             compose.onAllNodes(SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.StateDescription,"Video ready"),useUnmergedTree=true).fetchSemanticsNodes().isNotEmpty()

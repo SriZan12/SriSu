@@ -1,10 +1,16 @@
 package com.srisu.srisu.features.moments.presentation
 
-import com.srisu.srisu.theme.sriSuFilterChipColors
-
 import com.srisu.srisu.theme.selectedSurface
-
 import androidx.compose.foundation.*
+import androidx.compose.foundation.pager.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.unit.dp
+import com.srisu.srisu.core.identity.LocalPartnerNames
+import com.srisu.srisu.core.identity.partnerDisplayName
+import org.jetbrains.compose.resources.painterResource
+import kotlinx.coroutines.flow.drop
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -43,8 +49,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntSize
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.srisu.srisu.components.SriSuButton
 import com.srisu.srisu.components.SriSuButtonSize
@@ -87,7 +91,7 @@ import srisu.composeapp.generated.resources.*
 }
 
 /** One safe-area shell; only the body scrolls, so publication stays reachable at any text size. */
-@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class,ExperimentalLayoutApi::class)
 @Composable internal fun MomentComposerContent(
     state: MomentComposerState, image: suspend (String) -> ByteArray?,
     onCaption: (String) -> Unit, onAudience: (String) -> Unit, onRemove: (String) -> Unit,
@@ -104,8 +108,19 @@ import srisu.composeapp.generated.resources.*
     var leave by rememberSaveable { mutableStateOf(false) }
     var selected by rememberSaveable { mutableIntStateOf(0) }
     var editing by rememberSaveable { mutableStateOf(initialCaptionEditing) }
-    var focusedCaption by rememberSaveable { mutableStateOf(false) }
+
+    var fillAspect by rememberSaveable { mutableDoubleStateOf(1.5) }
     var cropping by rememberSaveable { mutableStateOf<String?>(null) }
+    var library by remember { mutableStateOf(false) }
+    var audience by remember { mutableStateOf(false) }
+    var confirmPublic by remember { mutableStateOf(false) }
+    val public = state.record?.visibility == "public"
+    val paper = if (colors.background.luminance() < .5f) MomentPalette.paperDark else MomentPalette.paper
+    val names = LocalPartnerNames.current
+    val partner = partnerDisplayName(names.partnerId, "partner", state.record?.couple)
+    val requestShare = {
+        if (public && state.record?.publication == null) confirmPublic = true else onShare()
+    }
     var cameraMenu by remember { mutableStateOf(false) }
     val captionEditor = rememberDraftEditor(state.record?.caption.orEmpty())
     val portraitScroll = rememberScrollState()
@@ -116,7 +131,7 @@ import srisu.composeapp.generated.resources.*
     val cropPhoto = state.photos.firstOrNull { it.id == cropping }
     if (cropPhoto != null && enabled) {
         MomentPhotoEditor(cropPhoto, image, state.record?.crops?.get(cropPhoto.id),
-            onCancel = { cropping = null }, onApply = { onCrop(cropPhoto.id, it); cropping = null })
+            fillAspect = fillAspect, onCancel = { cropping = null }, onApply = { onCrop(cropPhoto.id, it); cropping = null })
         return
     }
     val back = {
@@ -124,21 +139,30 @@ import srisu.composeapp.generated.resources.*
         else if (state.photos.isNotEmpty() || state.record?.caption?.isNotBlank() == true || state.busy) leave = true
         else onBack()
     }
+    MomentSystemBars(lightTop=true,lightBottom=colors.surface.luminance()>.5f)
     BackHandler(onBack = back)
     Surface(Modifier.fillMaxSize(), color = colors.surface) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            Image(painterResource(Res.drawable.postcard_scene), null, Modifier.fillMaxSize(),
+                contentScale = if(maxWidth>maxHeight) ContentScale.Crop else ContentScale.FillBounds)
+        }
         BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding().imePadding(), contentAlignment = Alignment.TopCenter) {
             // Height changes from the keyboard must not switch a portrait phone to a two-pane layout.
-            val wide = maxWidth >= MomentComposerTokens.twoPaneMinWidth && maxWidth > maxHeight
+            val wide = maxWidth >= 500.dp && maxWidth > maxHeight
             // Stay in focused editing until Done/Back; dismissing the IME must not remount and refocus the field.
-            val compactEditor = editing && (focusedCaption || maxHeight < MomentComposerTokens.compactEditorHeight)
-            SideEffect { focusedCaption = compactEditor }
+            val compactEditor = editing
+
             val previewHeight = (maxHeight * MomentComposerTokens.previewFraction)
                 .coerceIn(MomentComposerTokens.previewMinHeight, MomentComposerTokens.previewMaxHeight)
-            Column(Modifier.widthIn(max = MomentComposerTokens.maxWidth).fillMaxSize()) {
+            Column(Modifier.widthIn(max = if(wide) MomentComposerTokens.maxWidth else 480.dp).fillMaxSize()) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = space.small), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = back) { Icon(Icons.Outlined.Close, stringResource(Res.string.moment_close)) }
+                    IconButton(onClick = back) { Icon(Icons.Outlined.Close, stringResource(Res.string.moment_close),tint=MomentPalette.skyInk) }
                     Text(stringResource(if (compactEditor) Res.string.moment_caption_label else Res.string.moment_new),
-                        Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                        Modifier.weight(1f), textAlign=TextAlign.Center, style = MaterialTheme.typography.titleMedium, color=MomentPalette.skyInk)
+                    if(!editing && !state.busy && !picking) {
+                        if(state.photos.isEmpty() && state.record?.caption.isNullOrBlank()) IconButton(onClick={editing=true},enabled=enabled) { Icon(Icons.Outlined.Edit,stringResource(Res.string.moment_text_description),tint=MomentPalette.skyInk) }
+                        else Spacer(Modifier.width(48.dp))
+                    }
                     if(state.busy || picking) TextButton(onClick=onCancelUpload) {Text(if(picking) "Cancel" else "Pause")}
                     if (editing) TextButton(onClick = done, modifier = Modifier.testTag("moment-caption-done")) { Text(stringResource(Res.string.moment_caption_done)) }
                 }
@@ -148,52 +172,179 @@ import srisu.composeapp.generated.resources.*
                     MomentCaptionField(state.record?.caption.orEmpty(), true, enabled, onCaption, { editing = true }, done,
                         captionEditor, Modifier.weight(1f).padding(horizontal = space.medium).padding(bottom = space.small), expanded = true)
                 } else {
-                    val media: @Composable (Modifier, Dp?) -> Unit = { modifier, height ->
-                        if (state.photos.isEmpty()) {
-                            MomentEmptyPreview(enabled, picking, { onPick("photo") }, { done(); cameraMenu = true }, {onPick("video")}, modifier, height)
-                        } else {
-                            val index = selected.coerceIn(state.photos.indices)
-                            val photo = state.photos[index]
-                            MomentComposerMedia(state.photos, index, image, enabled, modifier, height,
-                                crop = state.record?.crops?.get(photo.id),
-                                onCrop = { onCrop(photo.id, it) }, onAdjust = { done(); cropping = photo.id },
-                                onSelect = { selected = it },
-                                onEarlier = { onReorder(photo.id, -1); selected = (index - 1).coerceAtLeast(0) },
-                                onLater = { onReorder(photo.id, 1); selected = (index + 1).coerceAtMost(state.photos.lastIndex) },
-                                onRemove = { onRemove(photo.id); selected = 0 },
-                                onAdd = { onPick("photo") }, onCamera = { done(); cameraMenu = true },onVideo = {onPick("video")},playback=playback)
+                    val stacked = LocalDensity.current.fontScale>1.4f || this@BoxWithConstraints.maxWidth<310.dp
+                    val content: @Composable () -> Unit = {
+                        val photo = state.photos.getOrNull(selected) ?: state.photos.lastOrNull()
+                        val index = selected.coerceIn(0, (state.photos.size-1).coerceAtLeast(0))
+                        val scope = rememberCoroutineScope()
+                        val pager = key(state.photos.map { it.id }) {
+                            rememberPagerState(initialPage = index) { state.photos.size }
                         }
-                    }
-                    val details: @Composable () -> Unit = {
-                        MomentCaptionField(state.record?.caption.orEmpty(), editing, enabled, onCaption, { editing = true }, done, captionEditor)
-                        MomentAudienceSection(state, enabled, onAudience, onShare, onRetry, onDiscard)
-                    }
-                    val footer: @Composable () -> Unit = {
-                        MomentShareFooter(state, picking) { done(); onShare() }
-                    }
-                    if (wide) {
-                        Row(Modifier.weight(1f).padding(horizontal = space.medium), horizontalArrangement = Arrangement.spacedBy(space.large)) {
-                            media(Modifier.weight(1f).fillMaxHeight().padding(bottom = space.small), null)
-                            Column(Modifier.weight(1f).fillMaxHeight()) {
-                                Column(Modifier.weight(1f).verticalScroll(detailsScroll).padding(bottom = space.medium),
-                                    verticalArrangement = Arrangement.spacedBy(space.medium)) { details() }
-                                footer()
+                        LaunchedEffect(pager) {
+                            if (state.photos.isNotEmpty()) {
+                                pager.scrollToPage(index)
+                                snapshotFlow { pager.settledPage }.drop(1).collect { selected = it }
                             }
                         }
-                    } else {
-                        // A bounded preview and one continuous scroll area avoid squeezing the audience/CTA off screen.
-                        Column(Modifier.weight(1f).verticalScroll(portraitScroll)
-                            .padding(horizontal = space.medium).padding(bottom = space.medium),
-                            verticalArrangement = Arrangement.spacedBy(space.medium)) {
-                            media(Modifier.fillMaxWidth(), previewHeight)
-                            details()
+                        Box(Modifier.fillMaxWidth().padding(horizontal=space.gutter,vertical=space.small)) {
+                            Box(Modifier.matchParentSize().rotate(-4f).background(paper.copy(alpha=.86f),MomentPalette.card))
+                            Surface(Modifier.fillMaxWidth(),shape=MomentPalette.card,color=paper,shadowElevation=4.dp) {
+                                Column(Modifier.padding(10.dp), horizontalAlignment=Alignment.CenterHorizontally) {
+                                    if (photo == null) {
+                                        Image(painterResource(Res.drawable.postcard_art),null,
+                                            if(stacked) Modifier.height(50.dp) else Modifier.padding(top=space.medium).size(162.dp,100.dp))
+                                        Text(if (picking) stringResource(Res.string.moment_opening) else "Send a little postcard",
+                                            Modifier.padding(top=space.small),style=MaterialTheme.typography.titleMedium,textAlign=TextAlign.Center)
+                                        Text("Up to 5 photos or videos · 60s per clip",
+                                            Modifier.padding(vertical=space.small),style=MaterialTheme.typography.bodySmall,
+                                            color=colors.onSurfaceVariant,textAlign=TextAlign.Center)
+                                        FlowRow(Modifier.fillMaxWidth().padding(horizontal=space.small,vertical=space.small),
+                                            maxItemsInEachRow=if(stacked) 1 else 2,verticalArrangement=Arrangement.spacedBy(space.small),
+                                            horizontalArrangement=Arrangement.spacedBy(space.small)) {
+                                            Button({library=true},Modifier.weight(1f).heightIn(min=46.dp).testTag("moment-library"),
+                                                enabled=enabled,contentPadding=PaddingValues(6.dp),
+                                                colors=ButtonDefaults.buttonColors(containerColor=colors.onSurface,contentColor=colors.surface)) {
+                                                Icon(Icons.Outlined.PhotoLibrary,null,Modifier.size(18.dp))
+                                                Text("Library",Modifier.padding(start=space.tiny))
+                                            }
+                                            FilledTonalButton({cameraMenu=true},Modifier.weight(1f).heightIn(min=46.dp),
+                                                enabled=enabled,contentPadding=PaddingValues(6.dp),
+                                                colors=ButtonDefaults.filledTonalButtonColors(containerColor=colors.surfaceContainerHigh,contentColor=colors.onSurface)) {
+                                                Icon(Icons.Outlined.PhotoCamera,"Open camera",Modifier.size(18.dp))
+                                                Text("Camera",Modifier.padding(start=space.tiny))
+                                            }
+                                        }
+                                    } else {
+                                        HorizontalPager(pager,Modifier.fillMaxWidth().height(previewHeight.coerceAtMost(235.dp))
+                                            .onSizeChanged { if (it.height>0) fillAspect=it.width.toDouble()/it.height }
+                                            .testTag("postcard-pager"),userScrollEnabled=enabled,
+                                            flingBehavior=PagerDefaults.flingBehavior(pager,snapAnimationSpec=momentGlide)) { page ->
+                                            val item=state.photos[page]
+                                            val pixels=rememberMomentPixels(item,image)
+                                            val description=stringResource(Res.string.moment_photo_selected,page+1,state.photos.size)
+                                            if(item.video!=null || item.remote?.video!=null) {
+                                                MomentVideoPreview(item,playback,enabled && !pager.isScrollInProgress && page==index,Modifier.fillMaxSize()) {
+                                                    MomentFramedPhoto(pixels,MomentCrop.Full,description,Modifier.fillMaxSize())
+                                                }
+                                            } else MomentFramedPhoto(pixels,state.record?.crops?.get(item.id) ?: MomentCrop.Full,
+                                                description,Modifier.fillMaxSize().testTag("moment-photo-preview")
+                                                    .clickable(enabled=enabled){cropping=item.id},paper=true)
+                                        }
+                                    }
+                                    if(photo!=null || !state.record?.caption.isNullOrBlank())
+                                        MomentCaptionField(state.record?.caption.orEmpty(),false,enabled,onCaption,{editing=true},done,captionEditor)
+                                }
+                            }
+                            Canvas(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(2.dp)) {
+                                val n=(size.width/10.dp.toPx()).toInt().coerceAtLeast(1)
+                                val r=size.width/(2*n)
+                                repeat(n) {drawCircle(paper,r,androidx.compose.ui.geometry.Offset((it*2+1)*r,0f))}
+                            }
                         }
-                        Box(Modifier.padding(horizontal = space.medium)) { footer() }
+                        if(photo!=null) {
+                            val strip=androidx.compose.foundation.lazy.rememberLazyListState()
+                            LaunchedEffect(index) {strip.animateScrollToItem(index)}
+                            LazyRow(Modifier.padding(horizontal=space.medium,vertical=space.small).selectableGroup(),state=strip,
+                                horizontalArrangement=Arrangement.spacedBy(space.small)) {
+                                itemsIndexed(state.photos,key={_,p->p.id}) { n,item ->
+                                    Box(Modifier.size(48.dp).testTag("postcard-thumb-$n").clip(MomentPalette.tile)
+                                        .selectable(n==index,enabled=enabled,role=Role.Tab){scope.launch{pager.animateScrollToPage(n,animationSpec=momentGlide)}}
+                                        .then(if(n==index) Modifier.border(2.dp,MomentPalette.white,MomentPalette.tile) else Modifier)
+                                        .padding(3.dp).clip(MomentPalette.tile)) {
+                                        val desc=stringResource(Res.string.moment_photo_select,n+1)
+                                        if(item.bytes!=null) MomentImage(item.bytes,desc,Modifier.fillMaxSize())
+                                        else GuardedMomentImage(item.remote?.image,image,desc,Modifier.fillMaxSize())
+                                        if(item.video!=null || item.remote?.video!=null) Icon(Icons.Outlined.PlayArrow,"Video",Modifier.align(Alignment.Center),tint=colors.onMedia)
+                                    }
+                                }
+                                if(state.photos.size<MAX_PHOTOS) item {
+                                    FilledIconButton({library=true},Modifier.size(48.dp),enabled=enabled,shape=MomentPalette.tile,
+                                        colors=IconButtonDefaults.filledIconButtonColors(containerColor=paper,contentColor=colors.onSurface)){
+                                        Icon(Icons.Outlined.Add,stringResource(Res.string.moment_photo_add))
+                                    }
+                                }
+                            }
+                            Surface(Modifier.padding(horizontal=space.medium,vertical=space.small),shape=if(stacked) MaterialTheme.shapes.large else CircleShape,color=colors.surface) {
+                                FlowRow(horizontalArrangement=Arrangement.Center, itemVerticalAlignment=Alignment.CenterVertically) {
+                                    if(photo.video==null && photo.remote?.video==null)
+                                        TextButton({cropping=photo.id},Modifier.testTag("moment-photo-crop"),enabled=enabled) {
+                                            Icon(Icons.Outlined.Crop,null,Modifier.size(18.dp)); Text(" Adjust")
+                                        }
+                                    IconButton({onReorder(photo.id,-1);selected=index-1},enabled=enabled && index>0){
+                                        Icon(Icons.AutoMirrored.Outlined.ArrowBack,stringResource(Res.string.moment_photo_earlier))}
+                                    IconButton({onReorder(photo.id,1);selected=index+1},enabled=enabled && index<state.photos.lastIndex){
+                                        Icon(Icons.AutoMirrored.Outlined.ArrowForward,stringResource(Res.string.moment_photo_later))}
+                                    IconButton({onRemove(photo.id);selected=(index-1).coerceAtLeast(0)},enabled=enabled){
+                                        Icon(Icons.Outlined.DeleteOutline,stringResource(Res.string.moment_photo_remove))}
+                                    IconButton({cameraMenu=true},enabled=enabled && state.photos.size<MAX_PHOTOS){
+                                        Icon(Icons.Outlined.PhotoCamera,"Open camera")}
+                                }
+                            }
+                        }
+                    }
+                    val footer: @Composable () -> Unit = {
+                        Surface(shape=MomentPalette.dock,color=colors.surface) {
+                            Column(Modifier.fillMaxWidth().padding(horizontal=space.medium, vertical=space.small)) {
+                                state.error?.let {
+                                    MomentError(it,if(state.busy) null else { { if(state.record?.publication!=null) onShare() else onRetry() } })
+                                    if(!state.busy) TextButton(onClick=onDiscard) {Text(stringResource(Res.string.moment_discard))}
+                                }
+                                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
+                                    FilledTonalButton({audience=true},Modifier.weight(1f,fill=false).testTag("moment-audience"),
+                                        enabled=enabled, contentPadding=PaddingValues(horizontal=space.compact,vertical=space.small),
+                                        colors=ButtonDefaults.filledTonalButtonColors(containerColor=colors.surfaceContainerLow,contentColor=colors.onSurface)) {
+                                        Icon(if(public) Icons.Outlined.Public else Icons.Outlined.Lock,null,Modifier.size(space.medium))
+                                        Text(stringResource(if(public) Res.string.moment_public_title else Res.string.moment_private_title),
+                                            Modifier.padding(horizontal=space.tiny).weight(1f,fill=false))
+                                        Icon(Icons.Outlined.KeyboardArrowDown,null,Modifier.size(space.medium))
+                                    }
+                                    Row(verticalAlignment=Alignment.CenterVertically) {
+                                        Icon(Icons.Outlined.Schedule,null,Modifier.size(space.medium))
+                                        Text(" 24 hours",style=MaterialTheme.typography.bodySmall)
+                                    }
+                                }
+                                MomentShareFooter(state,picking,partner,requestShare)
+                            }
+                        }
+                    }
+                    if(wide) Row(Modifier.weight(1f),verticalAlignment=Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f).verticalScroll(portraitScroll),horizontalAlignment=Alignment.CenterHorizontally) {content()}
+                        Box(Modifier.weight(1f).verticalScroll(detailsScroll)) {footer()}
+                    } else {
+                        val scrollAll = this@BoxWithConstraints.maxHeight<380.dp || state.error!=null
+                        Column(Modifier.weight(1f).then(if(scrollAll) Modifier.verticalScroll(portraitScroll) else Modifier),
+                            verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally) {
+                            Column(Modifier.fillMaxWidth().then(if(scrollAll) Modifier else Modifier.weight(1f).verticalScroll(portraitScroll)),
+                                verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally) {content()}
+                            footer()
+                        }
                     }
                 }
             }
         }
     }
+    if(library && enabled) AlertDialog(onDismissRequest={library=false}, title={Text("Library")},text={
+        Column {
+            TextButton({library=false;onPick("photo")},Modifier.fillMaxWidth().testTag("moment-add-first-photo")) {
+                Icon(Icons.Outlined.PhotoLibrary,null); Text(" Choose photos",Modifier.weight(1f))
+            }
+            TextButton({library=false;onPick("video")},Modifier.fillMaxWidth()) {
+                Icon(Icons.Outlined.VideoLibrary,null); Text(" Choose a video",Modifier.weight(1f))
+            }
+        }
+    },confirmButton={},dismissButton={TextButton({library=false}){Text("Cancel")}})
+    if(audience && enabled) AlertDialog(onDismissRequest={audience=false}, title={Text("Who can see this?")},text={
+        Column(Modifier.selectableGroup().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(space.small)) {
+            MomentAudienceOption(stringResource(Res.string.moment_private_title),stringResource(Res.string.moment_private_body),
+                Icons.Outlined.Lock,!public,true) {onAudience("private");audience=false}
+            MomentAudienceOption(stringResource(Res.string.moment_public_title),stringResource(Res.string.moment_public_body),
+                Icons.Outlined.Public,public,true) {onAudience("public");audience=false}
+        }
+    },confirmButton={TextButton({audience=false}){Text("Cancel")}})
+    if(confirmPublic && enabled && public) AlertDialog(onDismissRequest={confirmPublic=false},title={Text("Share publicly?")},
+        text={Text(stringResource(Res.string.moment_public_note))},confirmButton={
+            TextButton({confirmPublic=false;onShare()},Modifier.testTag("confirm-public")){Text(stringResource(Res.string.moment_share_public))}
+        },dismissButton={TextButton({confirmPublic=false}){Text("Cancel")}})
     if (cameraMenu && enabled) AlertDialog(onDismissRequest = { cameraMenu = false },
         title = { Text("Camera") },
         text = { Column {
@@ -211,113 +362,6 @@ import srisu.composeapp.generated.resources.*
         } },
         dismissButton = { if (!state.busy) TextButton(onClick = { leave = false; onDiscard() }) { Text(stringResource(Res.string.moment_leave_discard)) } })
 }
-
-/** The same composer is shown before selection; picking starts only from an explicit photo action. */
-@Composable private fun MomentEmptyPreview(
-    enabled: Boolean, picking: Boolean, onLibrary: () -> Unit, onCamera: () -> Unit, onVideo: () -> Unit,
-    modifier: Modifier, previewHeight: Dp?,
-) {
-    val space = MaterialTheme.spacing
-    val colors = MaterialTheme.colorScheme
-    val description = stringResource(Res.string.moment_library)
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(space.small)) {
-        val previewModifier = if (previewHeight == null) Modifier.weight(1f) else Modifier.height(previewHeight)
-        Box(previewModifier.fillMaxWidth().clip(MaterialTheme.shapes.medium)
-            .background(colors.surfaceContainerLow).border(MomentTokens.outline, colors.outlineVariant, MaterialTheme.shapes.medium)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onLibrary)
-            .semantics { contentDescription = description }.testTag("moment-add-first-photo"), contentAlignment = Alignment.Center) {
-            Column(Modifier.padding(space.medium), horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(space.small)) {
-                Icon(Icons.Outlined.AddPhotoAlternate, null, Modifier.size(space.extraLarge), tint = colors.onSurfaceVariant)
-                Text(stringResource(if (picking) Res.string.moment_opening else Res.string.moment_media_add),
-                    style = MaterialTheme.typography.titleSmall, color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
-            }
-        }
-        Row(Modifier.fillMaxWidth().heightIn(min = space.touchTarget), verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(Res.string.moment_photo_limit), Modifier.weight(1f),
-                style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-            IconButton(onClick=onVideo,enabled=enabled) {Icon(Icons.Outlined.VideoLibrary,"Add video")}
-            IconButton(onClick = onCamera, enabled = enabled) { Icon(Icons.Outlined.PhotoCamera, "Open camera") }
-        }
-    }
-}
-
-@Composable private fun MomentComposerMedia(
-    photos: List<LocalMomentPhoto>, selected: Int, image: suspend (String) -> ByteArray?, enabled: Boolean,
-    modifier: Modifier, previewHeight: Dp?, onSelect: (Int) -> Unit, onEarlier: () -> Unit, onLater: () -> Unit,
-    onRemove: () -> Unit, onAdd: () -> Unit, onCamera: () -> Unit, onVideo: () -> Unit,
-    playback: suspend (String)->MomentResult<MomentPlayback>,
-    crop: MomentCrop?, onCrop: (MomentCrop?) -> Unit, onAdjust: () -> Unit,
-) {
-    val space = MaterialTheme.spacing
-    val colors = MaterialTheme.colorScheme
-    val photo = photos[selected]
-    val pixels = rememberMomentPixels(photo, image)
-    var previewSize by remember { mutableStateOf(IntSize.Zero) }
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(space.small)) {
-        val previewModifier = if (previewHeight == null) Modifier.weight(1f) else Modifier.height(previewHeight)
-        Box(previewModifier.fillMaxWidth().onSizeChanged { previewSize = it }.clip(MaterialTheme.shapes.medium).background(colors.mediaBackground)) {
-            val description = stringResource(Res.string.moment_photo_selected, selected + 1, photos.size)
-            if(photo.video!=null || photo.remote?.video!=null) MomentVideoPreview(photo,playback,enabled,Modifier.fillMaxSize()) {
-                MomentFramedPhoto(pixels, MomentCrop.Full, description, Modifier.fillMaxSize())
-            }
-            else MomentFramedPhoto(pixels, crop ?: MomentCrop.Full, description, Modifier.fillMaxSize().testTag("moment-photo-preview"))
-            Row(Modifier.fillMaxWidth().padding(space.tiny), verticalAlignment = Alignment.CenterVertically) {
-                Surface(shape = MaterialTheme.shapes.pill, color = colors.mediaBackground.copy(alpha = MomentTokens.pillAlpha)) {
-                    Text(stringResource(Res.string.moment_photo_position, selected + 1, photos.size),
-                        Modifier.padding(horizontal = space.compact, vertical = space.small),
-                        style = MaterialTheme.typography.labelSmall, color = colors.onMedia)
-                }
-                Spacer(Modifier.weight(1f))
-                if (photos.size > 1) {
-                    MomentChromeButton(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(Res.string.moment_photo_earlier), onEarlier, enabled = enabled && selected > 0)
-                    MomentChromeButton(Icons.AutoMirrored.Outlined.ArrowForward, stringResource(Res.string.moment_photo_later), onLater, enabled = enabled && selected < photos.lastIndex)
-                }
-                MomentChromeButton(Icons.Outlined.DeleteOutline, stringResource(Res.string.moment_photo_remove), onRemove, enabled = enabled)
-            }
-        }
-        if(photo.video==null && photo.remote?.video==null) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(space.small), verticalAlignment = Alignment.CenterVertically) {
-            FilterChip(selected = crop == null, onClick = { onCrop(null) }, enabled = enabled,
-                label = { Text(stringResource(Res.string.moment_crop_full)) },
-                modifier = Modifier.heightIn(min = space.touchTarget).testTag("moment-photo-full"), colors = sriSuFilterChipColors())
-            TextButton(onClick = {
-                pixels.bitmap?.let { bitmap ->
-                    if (previewSize.width > 0 && previewSize.height > 0) onCrop(MomentCrop.centered(
-                        bitmap.width.toDouble() / bitmap.height, previewSize.width.toDouble() / previewSize.height))
-                }
-            }, enabled = enabled && pixels.bitmap != null, modifier = Modifier.testTag("moment-photo-fill")) {
-                Text(stringResource(Res.string.moment_crop_fill))
-            }
-            TextButton(onClick = onAdjust, enabled = enabled, modifier = Modifier.testTag("moment-photo-crop")) {
-                Icon(Icons.Outlined.Crop, null, Modifier.size(space.large))
-                Spacer(Modifier.width(space.tiny))
-                Text(stringResource(Res.string.moment_crop_action))
-            }
-        }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(space.small)) {
-            LazyRow(Modifier.weight(1f).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(space.small)) {
-                itemsIndexed(photos, key = { _, p -> p.id }) { index, p ->
-                    val description = stringResource(Res.string.moment_photo_select, index + 1)
-                    Box(Modifier.size(MomentTokens.stripThumb).clip(MaterialTheme.shapes.small)
-                        .then(if (index == selected) Modifier.border(MomentTokens.stripBorder, colors.primary, MaterialTheme.shapes.small) else Modifier)
-                        .selectable(index == selected, enabled = enabled, role = Role.Tab, onClick = { onSelect(index) })
-                        .padding(MomentTokens.stripBorder).clip(MaterialTheme.shapes.small)) {
-                        if (p.bytes != null) MomentImage(p.bytes, description, Modifier.fillMaxSize())
-                        else GuardedMomentImage(p.remote?.image, image, description, Modifier.fillMaxSize())
-                        if(p.video!=null || p.remote?.video!=null) Icon(Icons.Outlined.PlayArrow,"Video",Modifier.size(space.large).align(Alignment.Center),tint=colors.onMedia)
-                    }
-                }
-            }
-            if (photos.size < MAX_PHOTOS) {
-                IconButton(onClick=onVideo,enabled=enabled) {Icon(Icons.Outlined.VideoLibrary,"Add video")}
-                IconButton(onClick = onAdd, enabled = enabled) { Icon(Icons.Outlined.AddPhotoAlternate, stringResource(Res.string.moment_photo_add)) }
-                IconButton(onClick = onCamera, enabled = enabled) { Icon(Icons.Outlined.PhotoCamera, "Open camera") }
-            }
-        }
-    }
-}
-
 
 @Composable private fun MomentVideoPreview(photo:LocalMomentPhoto,playback:suspend (String)->MomentResult<MomentPlayback>,enabled:Boolean,modifier:Modifier,poster:@Composable ()->Unit) {
     var playing by remember(photo.id) {mutableStateOf(false)}
@@ -389,36 +433,17 @@ import srisu.composeapp.generated.resources.*
                 style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
         }
     } else {
-        Surface(onClick = onEdit, enabled = enabled, shape = MaterialTheme.shapes.medium, color = colors.surfaceContainerLow,
+        Surface(onClick = onEdit, enabled = enabled, shape = MaterialTheme.shapes.medium, color = colors.transparent,
             modifier = modifier.fillMaxWidth().semantics { contentDescription = label }) {
             Row(Modifier.heightIn(min = space.touchTarget).padding(space.compact), horizontalArrangement = Arrangement.spacedBy(space.compact),
                 verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Outlined.Edit, null, Modifier.size(18.dp), tint = colors.onSurfaceVariant)
                 Text(caption.ifBlank { stringResource(Res.string.moment_caption_hint) }, Modifier.weight(1f),
                     style = MaterialTheme.typography.bodyMedium, color = if (caption.isBlank()) colors.onSurfaceVariant else colors.onSurface,
                     maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Icon(Icons.Outlined.Edit, null, Modifier.size(space.icon), tint = colors.onSurfaceVariant)
+
             }
         }
-    }
-}
-
-@Composable private fun MomentAudienceSection(
-    state: MomentComposerState, enabled: Boolean, onAudience: (String) -> Unit, onShare: () -> Unit, onRetry: () -> Unit, onDiscard: () -> Unit,
-) {
-    val space = MaterialTheme.spacing
-    val colors = MaterialTheme.colorScheme
-    val public = state.record?.visibility == "public"
-    Column(verticalArrangement = Arrangement.spacedBy(space.small)) {
-        Text(stringResource(Res.string.moment_share_to), style = MaterialTheme.typography.titleSmall)
-        Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(space.small)) {
-            MomentAudienceOption(stringResource(Res.string.moment_private_title), stringResource(Res.string.moment_private_body),
-                Icons.Outlined.People, !public, enabled) { onAudience("private") }
-            MomentAudienceOption(stringResource(Res.string.moment_public_title), stringResource(Res.string.moment_public_body),
-                Icons.Outlined.Public, public, enabled) { onAudience("public") }
-        }
-        if (public) Text(stringResource(Res.string.moment_public_note), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-        state.error?.let { MomentError(it, if (!state.busy) { { if (state.record?.publication != null) onShare() else onRetry() } } else null) }
-        if (state.error != null && !state.busy) TextButton(onClick = onDiscard) { Text(stringResource(Res.string.moment_discard)) }
     }
 }
 
@@ -441,23 +466,20 @@ import srisu.composeapp.generated.resources.*
     }
 }
 
-@Composable private fun MomentShareFooter(state: MomentComposerState, picking: Boolean, onShare: () -> Unit) {
+@Composable private fun MomentShareFooter(state: MomentComposerState, picking: Boolean, partner: String, onShare: () -> Unit) {
     val space = MaterialTheme.spacing
     Column(Modifier.fillMaxWidth().padding(vertical = space.small), verticalArrangement = Arrangement.spacedBy(space.small)) {
         if (state.busy) {
             Text(state.stage, style = MaterialTheme.typography.bodySmall)
             if (state.progress == null) LinearProgressIndicator(Modifier.fillMaxWidth())
             else LinearProgressIndicator(progress = { state.progress }, modifier = Modifier.fillMaxWidth())
-        } else Row(horizontalArrangement = Arrangement.spacedBy(space.tiny), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Outlined.Schedule, null, Modifier.size(space.medium), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(stringResource(Res.string.moment_disappears_after), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         val label = when {
             state.record?.publication != null && !state.busy -> Res.string.moment_check_publication
             state.record?.visibility == "public" -> Res.string.moment_share_public
             else -> Res.string.moment_share_private
         }
-        SriSuButton(stringResource(label),
+        SriSuButton(if(label==Res.string.moment_share_private) "Share with $partner" else stringResource(label),
             onShare, Modifier.fillMaxWidth().heightIn(min = space.touchTarget).testTag("moment-share"),
             enabled = state.photos.isNotEmpty() && !state.loading && !state.busy && !picking, size = SriSuButtonSize.Large,
             textStyle = MaterialTheme.typography.labelLarge.copy(textAlign = TextAlign.Center))
@@ -472,20 +494,6 @@ import srisu.composeapp.generated.resources.*
         disabledContainerColor=colors.mediaBackground.copy(alpha=MomentTokens.trackAlpha),disabledContentColor=colors.onMedia.copy(alpha=MomentTokens.trackAlpha))) {
         Icon(icon,description)
     }
-}
-
-/** Dark translucent pill for titles, captions and text actions over media. */
-@Composable internal fun MomentPill(text: String,modifier: Modifier=Modifier,onClick: (()->Unit)?=null,enabled: Boolean=true,large: Boolean=false,
-    container: androidx.compose.ui.graphics.Color=MaterialTheme.colorScheme.mediaBackground.copy(alpha=MomentTokens.pillAlpha)) {
-    val colors=MaterialTheme.colorScheme
-    val content: @Composable ()->Unit = {
-        Text(text,style=if(large) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.bodyLarge,color=colors.onMedia,
-            textAlign=TextAlign.Center,modifier=Modifier.heightIn(min=if(onClick!=null) MaterialTheme.spacing.touchTarget else MaterialTheme.spacing.buttonMedium)
-                .wrapContentHeight().padding(horizontal=MaterialTheme.spacing.gutter,vertical=MaterialTheme.spacing.small))
-    }
-    val color=container
-    if(onClick!=null) Surface(onClick=onClick,enabled=enabled,modifier=modifier,shape=MaterialTheme.shapes.pill,color=color) { content() }
-    else Surface(modifier=modifier,shape=MaterialTheme.shapes.pill,color=color) { content() }
 }
 
 private const val MAX_PHOTOS=5

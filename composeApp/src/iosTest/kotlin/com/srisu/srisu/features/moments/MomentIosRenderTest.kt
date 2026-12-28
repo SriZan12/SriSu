@@ -58,25 +58,27 @@ class MomentIosRenderTest {
     @Test fun emptyLandscape()=render("create-select-landscape",landscape=true)
     @Test fun emptyComposerKeepsDraftWhenAddingAndRemovingPhoto()=runSkikoComposeUiTest(size=Size(780f,1688f),density=Density(2f)) {
         setContent {SriSuTheme {MomentRenderFixture("create-select-flow")}}
-        onNodeWithTag("moment-add-first-photo").assertIsDisplayed()
+        onNodeWithTag("moment-library").assertIsDisplayed()
         onNodeWithTag("moment-share").assertIsNotEnabled()
-        onNodeWithContentDescription("Add or edit caption").performScrollTo().performClick()
+        onNodeWithContentDescription("Add or edit caption").performClick()
         onNode(hasSetTextAction()).performTextInput("A thought before a photo.")
         onNode(hasSetTextAction()).performImeAction()
+        onNodeWithTag("moment-audience").performClick()
         onNodeWithText("Public").performScrollTo().performClick()
-        onNodeWithTag("moment-add-first-photo").performScrollTo().performClick()
+        onNodeWithTag("moment-library").performScrollTo().performClick()
+        onNodeWithTag("moment-add-first-photo").performClick()
         onNodeWithTag("moment-share").assertIsEnabled()
         onNodeWithContentDescription("Remove selected photo").performScrollTo().performClick()
-        onNodeWithTag("moment-add-first-photo").assertIsDisplayed()
+        onNodeWithTag("moment-library").assertIsDisplayed()
         onNodeWithTag("moment-share").assertIsNotEnabled()
         onNodeWithText("A thought before a photo.").assertExists()
-        onNode(hasText("Public") and isSelectable()).assertIsSelected()
+        onNodeWithTag("moment-audience").assertTextContains("Public")
     }
     private fun cropEditor(name: String, width: Int, height: Int, scale: Float) = runSkikoComposeUiTest(
         size=Size(width*2f,height*2f),density=Density(2f,scale)) {
         setContent { Box(Modifier.size(width.dp,height.dp).testTag("moment-screen")) { SriSuTheme { MomentRenderFixture("create-preview") } } }
-        onNodeWithTag("moment-photo-full").assertIsSelected()
         onNodeWithTag("moment-photo-crop").performScrollTo().performClick()
+        onNodeWithTag("moment-photo-full").assertIsSelected()
         waitUntil(timeoutMillis=8_000) { onAllNodes(hasTestTag("moment-crop-apply") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("moment-crop-ratio-1:1").performScrollTo().performClick()
         onNodeWithTag("moment-crop-zoom").performScrollTo().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetProgress) { it(2f) }
@@ -86,12 +88,14 @@ class MomentIosRenderTest {
         val bitmap=onNodeWithTag("moment-screen").captureToImage().asSkiaBitmap()
         writePng(name,Image.makeFromBitmap(bitmap).encodeToData(EncodedImageFormat.PNG)!!.bytes)
         onNodeWithTag("moment-crop-apply").performClick()
+        onNodeWithTag("moment-photo-crop").performScrollTo().performClick()
         onNodeWithTag("moment-photo-full").assertIsNotSelected()
-        onNodeWithTag("moment-photo-crop").performClick()
         onNodeWithTag("moment-crop-reset").performScrollTo().performClick()
         onNodeWithTag("moment-crop-cancel").performClick()
+        onNodeWithTag("moment-photo-crop").performScrollTo().performClick()
         onNodeWithTag("moment-photo-full").assertIsNotSelected()
         onNodeWithTag("moment-photo-full").performClick().assertIsSelected()
+        onNodeWithTag("moment-crop-apply").performClick()
         onNodeWithTag("moment-share").assertIsDisplayed().assertIsEnabled()
     }
     @Test fun cropPortrait()=cropEditor("create-crop",390,844,1f)
@@ -111,8 +115,9 @@ class MomentIosRenderTest {
         onNode(hasSetTextAction()).performImeAction()
         onNode(hasSetTextAction()).assertDoesNotExist()
         onNodeWithText("A little thought for you.\nSee you soon.").assertExists()
+        onNodeWithTag("moment-audience").performClick()
         onNodeWithText("Public").performScrollTo().performClick()
-        onNode(hasText("Public") and isSelectable()).assertIsSelected()
+        onNodeWithTag("moment-audience").assertTextContains("Public")
         onNodeWithTag("moment-share").assertIsDisplayed().assertIsEnabled()
     }
     @Test fun navigation()=render("navigation-home")
@@ -123,4 +128,25 @@ class MomentIosRenderTest {
     @Test fun creator()=render("viewer-creator")
     @Test fun expired()=render("viewer-expired")
     @Test fun smallLargeText()=render("home-long-small-large-text",fontScale=1.6f,small=true)
+    @Test fun swipeAndTap()=runSkikoComposeUiTest(size=Size(780f,1688f),density=Density(2f)) {
+        mainClock.autoAdvance=false
+        setContent { SriSuTheme { MomentRenderFixture("viewer-swipe") } }
+        mainClock.advanceTimeBy(300)
+        onNodeWithTag("afterlight-pager").performTouchInput { swipeLeft() }
+        mainClock.advanceTimeBy(800)
+        onNodeWithTag("afterlight-thumb-1").assertIsSelected()
+        onNodeWithTag("afterlight-thumb-2").performClick()
+        mainClock.advanceTimeBy(800)
+        onNodeWithTag("afterlight-thumb-2").assertIsSelected()
+        onNodeWithTag("afterlight-pager").performTouchInput { swipeRight() }
+        mainClock.advanceTimeBy(800)
+        onNodeWithTag("afterlight-thumb-1").assertIsSelected()
+    }
+    @Test fun swipeDraft()=runSkikoComposeUiTest(size=Size(780f,1688f),density=Density(2f)) {
+        setContent { SriSuTheme { MomentRenderFixture("create-preview") } }
+        onNodeWithTag("postcard-pager").performTouchInput { swipeLeft() }
+        onNodeWithTag("postcard-thumb-1").assertIsSelected()
+        onNodeWithTag("postcard-pager").performTouchInput { swipeRight() }
+        onNodeWithTag("postcard-thumb-0").assertIsSelected()
+    }
 }

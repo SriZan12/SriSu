@@ -76,6 +76,12 @@ class MomentCropTransportIntegrationTest {
             assertEquals(created.id, replay.id)
             assertEquals(409, assertIs<NetworkAPIResult.Error<*>>(mine.publish(request, intent.copy(crops = emptyMap()))).failure.status)
             val received = assertNotNull(assertIs<NetworkAPIResult.Success<Moment?>>(partner.get(created.id)).response)
+            val thumbnail = assertNotNull(received.photos.first().previewUrl)
+            val small = assertNotNull(partner.image(thumbnail))
+            val frame = assertNotNull(BitmapFactory.decodeByteArray(small, 0, small.size))
+            try { assertEquals(240 to 180, frame.width to frame.height) } finally { frame.recycle() }
+            assertNull(visitor.image(thumbnail))
+            assertNull(assertNotNull(assertIs<NetworkAPIResult.Success<Moment?>>(mine.get(created.id)).response).partnerSeenAt)
             val photo = assertNotNull(partner.image(received.photos.first().image))
             val decoded = assertNotNull(BitmapFactory.decodeByteArray(photo, 0, photo.size))
             try {

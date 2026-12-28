@@ -89,14 +89,27 @@ class MomentComposerDeviceTest {
             assertTrue("Primary action is entirely above keyboard/navigation", button.bottom <= decor.height - bottom + 1)
         }
     }
+    @Test fun swipeBetweenDraftPhotos() {
+        show()
+        compose.onNodeWithTag("postcard-pager").performTouchInput { swipeLeft() }
+        compose.onNodeWithTag("postcard-thumb-1").assertIsSelected()
+        compose.onNodeWithTag("postcard-pager").performTouchInput { swipeRight() }
+        compose.onNodeWithTag("postcard-thumb-0").assertIsSelected()
+        compose.onNodeWithTag("postcard-thumb-1").performTouchInput { click() }
+        compose.onNodeWithTag("postcard-thumb-1").assertIsSelected()
+        assertEquals(0, shares)
+    }
+
     @Test fun cropGesturesApplyResetAndCancelOnNativeScreen() {
         show()
+        compose.onNodeWithTag("moment-photo-crop").performScrollTo().performClick()
         compose.waitUntil(10_000) { compose.onAllNodes(hasTestTag("moment-photo-fill") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("moment-photo-full").assertIsSelected()
         capture("crop-full")
         compose.onNodeWithTag("moment-photo-fill").performScrollTo().performTouchInput { click() }
+        compose.onNodeWithTag("moment-crop-apply").performClick()
         val filled = crops.getValue("one")
-        compose.onNodeWithTag("moment-photo-crop").performTouchInput { click() }
+        compose.onNodeWithTag("moment-photo-crop").performScrollTo().performTouchInput { click() }
         compose.waitUntil(10_000) { compose.onAllNodes(hasTestTag("moment-crop-apply") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
         // Move the photo down to expose its top; no zoom is needed for the Fill crop.
         compose.onNodeWithTag("moment-crop-canvas").performTouchInput { swipe(center, center + androidx.compose.ui.geometry.Offset(0f,500f)) }
@@ -105,7 +118,7 @@ class MomentComposerDeviceTest {
         assertTrue("Drag exposes the top of the source", crops.getValue("one").y < filled.y)
         assertEquals(0.0, crops.getValue("one").y, .000001)
         capture("crop-applied")
-        compose.onNodeWithTag("moment-photo-crop").performTouchInput { click() }
+        compose.onNodeWithTag("moment-photo-crop").performScrollTo().performTouchInput { click() }
         compose.waitUntil(10_000) { compose.onAllNodes(hasTestTag("moment-crop-apply") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("moment-crop-ratio-1:1").performScrollTo().performTouchInput { click() }
         compose.onNodeWithTag("moment-crop-canvas").performTouchInput {
@@ -121,11 +134,13 @@ class MomentComposerDeviceTest {
         compose.onNodeWithTag("moment-crop-apply").performTouchInput { click() }
         assertTrue("Pinch zooms into the original", crops.getValue("one").width < 1.0)
         val applied = crops
-        compose.onNodeWithTag("moment-photo-crop").performTouchInput { click() }
+        compose.onNodeWithTag("moment-photo-crop").performScrollTo().performTouchInput { click() }
         compose.onNodeWithTag("moment-crop-reset").performScrollTo().performTouchInput { click() }
         compose.onNodeWithTag("moment-crop-cancel").performTouchInput { click() }
         assertEquals(applied, crops)
+        compose.onNodeWithTag("moment-photo-crop").performScrollTo().performClick()
         compose.onNodeWithTag("moment-photo-full").performTouchInput { click() }
+        compose.onNodeWithTag("moment-crop-apply").performClick()
         assertTrue(crops.isEmpty())
         primaryActionIsAboveSystemUi()
     }
@@ -145,16 +160,21 @@ class MomentComposerDeviceTest {
         compose.onNode(hasSetTextAction()).assertDoesNotExist()
         compose.onNodeWithTag("moment-share").assertIsDisplayed()
         compose.onNodeWithText(draft).assertExists()
+        compose.onNodeWithTag("moment-audience").performClick()
         compose.onNodeWithText("Public").performScrollTo().performTouchInput { click() }
         assertEquals("public", visibility)
         primaryActionIsAboveSystemUi()
         compose.onNodeWithTag("moment-share").performTouchInput { click() }
+        assertEquals(0, shares)
+        compose.onNodeWithTag("confirm-public").performClick()
         assertEquals(1, shares)
     }
     @Test fun largeTextCanScrollEditAndDismissKeyboardWithoutLosingDraft() {
         show(scale = 2f)
         primaryActionIsAboveSystemUi()
+        compose.onNodeWithTag("moment-audience").performClick()
         compose.onNodeWithText("Public").performScrollTo().performTouchInput { click() }
+        compose.onNodeWithTag("moment-audience").performClick()
         compose.onNodeWithText("Just you two").performScrollTo().performTouchInput { click() }
         assertEquals("private", visibility)
         capture("large-text")
