@@ -53,8 +53,8 @@ import com.srisu.srisu.theme.spacing
             pending=false
         }
         when {
-            avatar && bytes==null -> Box(modifier.clip(CircleShape).background(MaterialTheme.colorScheme.secondaryContainer),contentAlignment=Alignment.Center) {
-                Icon(Icons.Outlined.Person,description,tint=MaterialTheme.colorScheme.onSecondaryContainer)
+            avatar && bytes==null -> Box(modifier.clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHigh),contentAlignment=Alignment.Center) {
+                Icon(Icons.Outlined.Person,description,tint=MaterialTheme.colorScheme.onSurfaceVariant)
             }
             pending -> Box(modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh)
                 .semantics { stateDescription="Photo loading" })

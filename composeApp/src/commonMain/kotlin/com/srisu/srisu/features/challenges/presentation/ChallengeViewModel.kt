@@ -64,7 +64,15 @@ class ChallengeViewModel(private val source: ChallengeSource, private val matrix
         val home = source.home().challengeValue(); sessions.ensureCurrent(stamp)
         val pending = sessions.getSession(storageKey)?.takeIf { it.isNotBlank() }?.let { json.decodeFromString<ChallengeIntent>(it) }
         if (pending != null && pending.couple != home.couple) savePending(null)
-        mutable.update { it.copy(home = home, pending = pending?.takeIf { p -> p.couple == home.couple }, fresh = true) }
+        mutable.update {
+            if (it.home != null && (it.home.couple != home.couple ||
+                it.home.members.map { m -> m.id }.toSet() != home.members.map { m -> m.id }.toSet())) {
+                initialId = null
+                cardWork?.cancel()
+                closeRoom()
+                ChallengeState(home = home, account = stamp.accountId, loading = false, fresh = true)
+            } else it.copy(home = home, pending = pending?.takeIf { p -> p.couple == home.couple }, fresh = true)
+        }
         val id = initialId ?: state.value.session?.id
         if (id != null) {
             accept(source.get(id).challengeValue())
@@ -76,6 +84,48 @@ class ChallengeViewModel(private val source: ChallengeSource, private val matrix
         }
         if (state.value.pending == null) mutable.update { it.copy(error = null) }
     }
+    // Observe only the current couple's existing encrypted room, without taking over Chat.
+    internal fun songs(session: ChallengeSession?): Flow<ChallengeSongs> = flow {
+        val id = session?.roomId ?: return@flow
+        if (session.activity.id != SONG_SWAP || session.state !in setOf("active", "completed") ||
+            session.cardEventId.isBlank()) return@flow
+        val observer = MatrixChatRoomOwner()
+        try {
+            matrix.openSummary(id, observer)
+            emitAll(matrix.observeRoom(id).map { it.songsFor(session, stamp.accountId) }.distinctUntilChanged())
+        } finally { matrix.closeSummary(observer) }
+    }
+
+    internal suspend fun contribute(session: ChallengeSession, song: String?, drawing: List<PenLine>) {
+        val id = requireNotNull(session.roomId)
+        check(session.state == "active" && state.value.session?.id == session.id && state.value.canAct)
+        require((song != null && session.activity.id == SONG_SWAP && drawing.isEmpty()) ||
+            (song == null && session.activity.id == PORTRAITS && drawing.isNotEmpty()))
+        val observer = MatrixChatRoomOwner()
+        try {
+            matrix.openSummary(id, observer)
+            val media = if (song == null) drawing.portraitMedia() else null
+            val room = withTimeoutOrNull(15_000) {
+                matrix.observeRoom(id).first { it.roomId == id && it.accountId == stamp.accountId && it.availability is MatrixChatAvailability.Ready }
+            } ?: error("Chat unavailable")
+            // Revalidate the audience and pause state after any media preparation.
+            val latest = source.get(session.id).challengeValue()
+            sessions.ensureCurrent(stamp)
+            check(state.value.session?.id == session.id && session.id == latest.id && latest.state == "active" &&
+                latest.couple == session.couple && latest.epoch == session.epoch && latest.roomId == id &&
+                latest.matrixRoomId == session.matrixRoomId && latest.activity.id == session.activity.id)
+            val card = latest.cardEventId.takeIf { event ->
+                event.isNotBlank() && room.messages.any { it.id == event && !it.deleted && !it.unavailable &&
+                    it.challengeReference == ChallengeReference(latest.id, latest.couple) }
+            }
+            when {
+                media != null -> matrix.sendMedia(id, media, latest.activity.title, card)
+                card != null -> matrix.sendReply(id, requireNotNull(song), card)
+                else -> matrix.sendText(id, requireNotNull(song))
+            }.getOrThrow()
+        } finally { matrix.closeSummary(observer) }
+    }
+
     private fun leaveDetail() {
         // A quiet read may still be waiting for the old detail. It must not undo navigation.
         if (reading && work?.isActive == true) { ++taskId; work?.cancel(); work = null }
@@ -135,7 +185,12 @@ class ChallengeViewModel(private val source: ChallengeSource, private val matrix
         }
         val session = result.challengeValue()
         savePending(null); accept(session); source.changed()
-        mutable.update { it.copy(home = it.home?.copy(current = session.takeIf { c -> c.live })) }
+        mutable.update {
+            val current = if (session.live) session else it.home?.current?.takeUnless { c -> c.id == session.id }
+            it.copy(home = it.home?.copy(current = current),
+                history = if (session.live) it.history else it.history.copy(
+                    items = listOf(session) + it.history.items.filterNot { c -> c.id == session.id }))
+        }
         if (session.state == "invited" && session.creator == stamp.accountId && session.cardEventId.isBlank()) publishCard()
     }
     private fun accept(session: ChallengeSession) {

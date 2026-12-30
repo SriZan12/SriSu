@@ -1,5 +1,46 @@
 # Challenges: experiences with mutual agreement
 
+## In sync, Lucky dip and Our trail
+
+This iteration builds on frontend `6083d410` and backend `9453e8c`, both
+checked out on `codex/duets-lovebirds`. The approved SriSu Challenges demo is
+the visual reference. [Figma Home](https://www.figma.com/design/LztysD1YvINX7RwZpnhhTt/Srisu?node-id=193-108)
+shows the older Home entry. The new screen uses the demo's Lovebirds art, Satoshi,
+and derived peach, mint and sky colours with dark equivalents. It retains the
+existing lack of deadlines or mandatory proof.
+
+- **Lucky dip** draws locally from all published collections after filtering for
+  time and distance. Another draw avoids the previous pick when possible. Nothing
+  is sent before Invite. Browse all lists the catalogue by collection.
+  Tapping **Draw an idea** or the machine starts the same animation. The heart
+  dial turns and 14 capsules bounce in four groups, 35 ms apart. At normal
+  speed the ticket starts to appear after 585 ms. Repeated taps during the
+  draw are ignored. **Draw again** replaces the ticket directly.
+- **In sync** opens from the existing challenge ID. Accept or pass before
+  taking part. Use the overflow menu to pause or end. The song swap and portrait
+  editors are optional. Sending opens Chat and leaves confirmation to each person.
+  An unavailable room still allows offline participation. Completed activities
+  open the existing Moment composer without publishing.
+- **Our trail** opens from the history icon. Interactive stops show the last
+  completion, current challenge and one available idea when present. The map is
+  illustrative and never uses location. The paginated list includes passed and
+  ended invitations. No activity or history is fabricated for new couples.
+
+Song titles are derived from available encrypted replies to the verified invitation
+card. If the card is unavailable, messages go to the same authorized conversation
+as ordinary messages and titles are omitted from the activity. The editor keeps
+unsent work in memory only. Sketches are rasterized on device as 930 × 870 PNGs
+and sent as encrypted images. The sender checks the current challenge, room and
+membership again before handing off to Matrix. Delivery retries are handled by
+the existing chat outbox. No answers or sketches are posted to Django.
+
+The existing `challenges-1` schema is unchanged. Home and history share a
+per-request room lookup for each authorized couple. Either side can deploy first.
+There is no new migration. The tests use synthetic accounts. The opt-in live
+Matrix suite requires a separately provisioned fixture.
+
+## Previous implementation
+
 November 2026 navigation follow-up: Back from a catalogue/history-opened detail
 restores that list and its reading position. History keeps loaded pages. Direct
 entries return to their origin; opening chat preserves the Challenge beneath it.

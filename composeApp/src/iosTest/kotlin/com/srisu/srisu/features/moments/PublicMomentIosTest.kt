@@ -22,9 +22,11 @@ class PublicMomentIosTest {
         waitUntil(timeoutMillis=8_000) {onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription,"Photo ready"),useUnmergedTree=true).fetchSemanticsNodes().isNotEmpty()}
         onNodeWithContentDescription("Public Moment photo").assertExists()
         capture("photo",Image.makeFromBitmap(onRoot().captureToImage().asSkiaBitmap()).encodeToData(EncodedImageFormat.PNG)!!.bytes)
-        onNodeWithContentDescription("Previous Moment").performScrollTo().performClick()
+        onNodeWithContentDescription("Previous Moment").assertIsDisplayed().performClick()
         onNodeWithContentDescription("Next Moment").performClick()
-        onNodeWithText("Their page →").performClick()
+        onNodeWithText("Show Sam").assertIsDisplayed().performClick()
+        assertTrue(actions.contains("share:srisu://public-moments/8/couples/3"))
+        onNodeWithContentDescription("Their page").performClick()
         assertTrue(actions.containsAll(listOf("move:-1","move:1","profile:3")))
         runOnIdle {state.value=state.value.copy(hasPrevious=false,hasNext=false)}
         onNodeWithContentDescription("Previous Moment").assertDoesNotExist()
@@ -36,7 +38,7 @@ class PublicMomentIosTest {
         setContent {SriSuTheme(darkTheme=true) {PublicMomentUiContent(state.value,{state.value=it},{if(it=="send") sends++})}}
         onNodeWithText(PublicMomentUiFixture.caption).performScrollTo().assertIsDisplayed()
         capture("text-small-dark",Image.makeFromBitmap(onRoot().captureToImage().asSkiaBitmap()).encodeToData(EncodedImageFormat.PNG)!!.bytes)
-        onNodeWithText("Send appreciation").performScrollTo().performClick()
+        onNodeWithText("Appreciate").performScrollTo().performClick()
         onNode(hasSetTextAction()).performScrollTo().performTextInput("A lovely little moment.")
         onAllNodes(hasText("Send appreciation") and hasClickAction()).onLast().performScrollTo().performClick()
         assertEquals(1,sends)
@@ -56,13 +58,13 @@ class PublicMomentIosTest {
     @Test fun remoteUnavailableHidesCaptionAndClosesAppreciationEditor()=runSkikoComposeUiTest(size=Size(1280f,640f),density=Density(2f)) {
         val state=mutableStateOf(PublicMomentUiFixture.state(textOnly=true))
         setContent {SriSuTheme {PublicMomentUiContent(state.value,{state.value=it})}}
-        onNodeWithText("Send appreciation").performScrollTo().performClick()
+        onNodeWithText("Appreciate").performScrollTo().performClick()
         onNode(hasSetTextAction()).performScrollTo().performTextInput("A private draft")
         runOnIdle {state.value=state.value.copy(fresh=false,unavailable="unavailable",note="")}
         onNode(hasSetTextAction()).assertDoesNotExist()
         onNodeWithText(PublicMomentUiFixture.caption).assertDoesNotExist()
         onNodeWithText("Maya").assertDoesNotExist()
-        onNodeWithText("Their page →").assertDoesNotExist()
+        onNodeWithContentDescription("Their page").assertDoesNotExist()
         onNodeWithText("This Moment is no longer available").assertIsDisplayed()
         capture("unavailable-landscape",Image.makeFromBitmap(onRoot().captureToImage().asSkiaBitmap()).encodeToData(EncodedImageFormat.PNG)!!.bytes)
     }

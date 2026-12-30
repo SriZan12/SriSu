@@ -1,8 +1,11 @@
 package com.srisu.srisu.features.moments.presentation
 
 import androidx.compose.foundation.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -15,17 +18,22 @@ import com.srisu.srisu.theme.*
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable internal fun PublicMomentViewerContent(state:MomentViewerState,onBack:()->Unit,onRetry:()->Unit,onMove:(Int)->Unit,
     onPresented:()->Unit,onVideoPresented:(Long)->Unit,onNote:(String)->Unit,onSendNote:()->Unit,onNotes:(Boolean)->Unit,onCloseNotes:()->Unit,
-    onProfile:(Long)->Unit,avatar:suspend(String)->ByteArray?,onSlide:((Int,ByteArray?)->Unit)?=null,actions:@Composable (Long)->Unit={}) {
+    onProfile:(Long)->Unit,avatar:suspend(String)->ByteArray?,onSlide:((Int,ByteArray?)->Unit)?=null,
+    recipient:MomentPerson?=null,share:((MomentReference)->Unit)?=null,
+    startWriting:Boolean=false,onStarted:()->Unit={},actions:@Composable (Long)->Unit={}) {
     val moment=state.moment ?: return
     val colors=MaterialTheme.colorScheme;val space=MaterialTheme.spacing
     var foreground by remember {mutableStateOf(true)}
     MomentLifecycle {foreground=it}
     var writing by remember(moment.id) { mutableStateOf(false) }
+    LaunchedEffect(startWriting,state.fresh,foreground) {
+        if(startWriting && state.fresh && foreground) { writing=true;onStarted() }
+    }
     LaunchedEffect(state.fresh,foreground,state.noteSent) {
         if(!state.fresh || !foreground || state.noteSent) writing=false
     }
     if(state.fresh && foreground) {
-        MomentViewerContent(state,onBack,onRetry,onMove,onPresented,{},{},{},{},onNote,onSendNote,{},
+        MomentViewerContent(state,onBack,onRetry,onMove,onPresented,{},{},{},{},onNote,onSendNote,share ?: {},partner=recipient,canShare=share!=null,
             onNotes=onNotes,onCloseNotes=onCloseNotes,avatar=avatar,onVideoPresented=onVideoPresented,
             onProfile=onProfile,onSlide=onSlide,writing=writing,write={writing=true},actions=actions)
     } else {
@@ -40,11 +48,22 @@ import com.srisu.srisu.theme.*
     if(writing && state.fresh && foreground) ModalBottomSheet(onDismissRequest={writing=false},
         sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true)) {
         Column(Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(space.gutter),verticalArrangement=Arrangement.spacedBy(space.compact)) {
-            Text("Send a little appreciation",style=MaterialTheme.typography.titleMedium)
-            Text("Only this couple can see your note.",style=MaterialTheme.typography.bodySmall,color=colors.onSurfaceVariant)
-            DraftOutlinedTextField(state.note,onNote,modifier=Modifier.fillMaxWidth(),label={Text("Your note")},maxLines=5,enabled=!state.busy)
+            Row(verticalAlignment=Alignment.CenterVertically) {
+                Text("A private appreciation",Modifier.weight(1f),style=ExploreTokens.subhead)
+                IconButton({writing=false}) {Icon(Icons.Outlined.Close,"Close note")}
+            }
+            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                state.bytes?.let { MomentImage(it,null,Modifier.size(54.dp).clip(MaterialTheme.shapes.medium)) }
+                Column {
+                    Text(moment.publicCouple?.name ?: moment.creator.name,style=MaterialTheme.typography.titleSmall)
+                    Text("Only you and this couple can read this.",style=MaterialTheme.typography.bodySmall,color=colors.onSurfaceVariant)
+                }
+            }
+            DraftOutlinedTextField(state.note,onNote,modifier=Modifier.fillMaxWidth().heightIn(min=110.dp),label={Text("Leave a little note")},maxLines=5,enabled=!state.busy)
             state.error?.let {MomentError(it)}
-            Button(onClick=onSendNote,enabled=!state.busy && state.note.isNotBlank()) {Text(if(state.busy) "Sending…" else "Send appreciation")}
+            Button(onClick=onSendNote,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),enabled=!state.busy && state.note.isNotBlank()) {Text(if(state.busy) "Sending…" else "Send appreciation")}
+            FilledTonalButton({writing=false;onNotes(false)},colors=ButtonDefaults.filledTonalButtonColors(
+                containerColor=colors.surfaceContainerHigh,contentColor=colors.onSurface),modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)) {Text("Your appreciations")}
         }
     }
     if(state.notes!=null && state.fresh && foreground) ModalBottomSheet(onDismissRequest=onCloseNotes,
@@ -62,6 +81,7 @@ import com.srisu.srisu.theme.*
                     HorizontalDivider()
                 }
             }
+            item { Button({onCloseNotes();writing=true},Modifier.fillMaxWidth()) {Text("Write a note")} }
             if(state.notesNext) item {TextButton(onClick={onNotes(true)},enabled=!state.notesLoading) {Text("More notes")}}
         }
     }

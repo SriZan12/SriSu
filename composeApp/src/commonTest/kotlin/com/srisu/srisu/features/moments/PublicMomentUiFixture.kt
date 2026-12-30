@@ -25,5 +25,6 @@ object PublicMomentUiFixture {
         onBack={onAction("back")},onRetry={onAction("retry")},onMove={onAction("move:$it")},
         onPresented={onAction("presented")},onVideoPresented={onAction("video:$it")},
         onNote={onState(state.copy(note=it))},onSendNote={onAction("send")},onNotes={onAction("notes:$it")},
+        share={onAction("share:"+it.url)},recipient=MomentFixtures.partner.creator,
         onCloseNotes={onAction("close-notes")},onProfile={onAction("profile:$it")},avatar={bytes})
 }

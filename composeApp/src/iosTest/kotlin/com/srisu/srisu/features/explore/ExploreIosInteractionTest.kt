@@ -58,7 +58,7 @@ class ExploreIosInteractionTest {
         assertEquals("Hiking",state.query)
         onNodeWithTag("explore-search").performImeAction()
         onNodeWithContentDescription("Go back").performClick()
-        onNodeWithContentDescription("Faves").performClick()
+        onNodeWithText("Faves").performClick()
         onNodeWithTag("explore-list").performScrollToNode(hasTestTag("moment-10-102"))
         onNodeWithTag("moment-10-102").performScrollTo().performClick()
         onNodeWithTag("explore-list").performScrollToIndex(0)

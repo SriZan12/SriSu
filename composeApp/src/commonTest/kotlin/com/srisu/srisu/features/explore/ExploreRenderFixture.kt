@@ -43,7 +43,11 @@ import srisu.composeapp.generated.resources.Res
         }
         return
     }
-    val feed=ExploreFeed(listOf(card),loaded=true,fresh=true,coverage="local",serverTime=MomentFixtures.NOW)
+    val cards=if(name=="global") listOf(card)+listOf("Travel","Photography","Coffee","Gardening","Food").mapIndexed { index, topic ->
+        card.copy(couple=card.couple.copy(id=11L+index,displayName=listOf("Mina & Anil","Riya & Dev","Kiran & Sam","Jo & Kim","Avi & Nina")[index],
+            sharedInterests=listOf(topic)),previews=card.previews.take(if(index%2==0) 1 else 2))
+    } else listOf(card)
+    val feed=ExploreFeed(cards,loaded=true,fresh=true,coverage="local",serverTime=MomentFixtures.NOW)
     val selected=when(name) {
         "loading"->ExploreFeed(loading=true)
         "error"->ExploreFeed(error="Unable to connect. Check your connection.")
@@ -63,7 +67,7 @@ import srisu.composeapp.generated.resources.Res
     Scaffold(bottomBar={AppBottomBar({},null,false)}) {padding->
         Box(Modifier.fillMaxSize().padding(padding)) {
             ExploreContent(state,{state=state.copy(section=it)},{},{},{},{state=state.copy(managing=it)},{},
-                {id,value->state=state.copy(preferences=state.preferences+(id to FaveStatus(value)))},{},{},{},{},{Res.readBytes("drawable/will.jpg")},onBack={},onQuery={state=state.copy(query=it)},onInterest={state=state.copy(interestId=it)},onChat={},onCreate={},onTab={},unreadCount=3,unseen=true,
+                {id,value->state=state.copy(preferences=state.preferences+(id to FaveStatus(value)))},{},{},{},{},{Res.readBytes("drawable/will.jpg")},onBack={},onQuery={state=state.copy(query=it)},onInterest={state=state.copy(interestId=it,global=feed.copy(cards=if(it==null) cards else cards.filter {c-> "Hiking" in c.couple.sharedInterests}))},onChat={},onCreate={},onTab={},unreadCount=3,unseen=true,
                 partnerName="Sam",startOnOurs=name.startsWith("together"),youTwo={
                     if (!name.startsWith("together")) androidx.compose.material3.Text("Your shared Moments")
                     else androidx.compose.foundation.layout.Column(Modifier.padding(androidx.compose.foundation.layout.PaddingValues(com.srisu.srisu.theme.SriSuSpacing.gutter))) {

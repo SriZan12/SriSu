@@ -42,6 +42,33 @@ class ExploreRenderTest {
         renderLoader?.shutdown()
     }
     @get:Rule val compose=createAndroidComposeRule<androidx.activity.ComponentActivity>()
+    @Test fun discoverMovesBetweenCouplesAndWithinThePhotoStrip() {
+        compose.setContent {
+            CompositionLocalProvider(androidx.compose.ui.platform.LocalInspectionMode provides true) {
+                org.jetbrains.compose.resources.PreviewContextConfigurationEffect()
+            }
+            SriSuTheme { com.srisu.srisu.features.moments.DiscoverSwipeFixture() }
+        }
+        compose.onNodeWithTag("selected-2").assertIsDisplayed()
+        compose.onNodeWithTag("afterlight-pager").performTouchInput {
+            down(center)
+            moveBy(androidx.compose.ui.geometry.Offset(0f, -height * .12f), 100)
+            cancel()
+        }
+        compose.onNodeWithTag("selected-2").assertIsDisplayed()
+        compose.onNodeWithTag("afterlight-pager").performTouchInput { swipeLeft() }
+        compose.onNodeWithTag("afterlight-thumb-1").assertIsSelected()
+        compose.onNodeWithTag("afterlight-pager").performTouchInput { swipeUp() }
+        compose.onNodeWithTag("selected-3").assertIsDisplayed()
+        compose.onNodeWithText(com.srisu.srisu.features.moments.PublicMomentUiFixture.caption).assertIsDisplayed()
+        compose.onNodeWithTag("afterlight-pager").performTouchInput { swipeUp() }
+        compose.onNodeWithTag("selected-3").assertIsDisplayed()
+        compose.onNodeWithText(com.srisu.srisu.features.moments.PublicMomentUiFixture.caption).performTouchInput {
+            swipe(center, center + androidx.compose.ui.geometry.Offset(0f, height * 4f), 150)
+        }
+        compose.onNodeWithTag("selected-2").assertIsDisplayed()
+    }
+
     private fun render(name:String,dark:Boolean=false,fontScale:Float=1f,small:Boolean=false) {
         previousLoader=SingletonImageLoader.get(compose.activity)
         renderLoader=ImageLoader.Builder(compose.activity).allowHardware(false).build()
@@ -118,7 +145,7 @@ class ExploreRenderTest {
         compose.onNodeWithText("1 COUPLE").assertIsDisplayed()
         compose.onNodeWithText("Moments").assertDoesNotExist()
         compose.onNodeWithContentDescription("Clear search").performClick()
-        compose.onNodeWithText("LOVE WHAT YOU LOVE").assertIsDisplayed()
+        compose.onNodeWithText("Explore couples").assertIsDisplayed()
         compose.onNodeWithContentDescription("Go back").performClick()
         compose.onNodeWithTag("moment-10-101").assertIsDisplayed().assertHasClickAction()
         compose.onNode(hasText("Moments") and isSelected()).assertIsDisplayed()
@@ -184,9 +211,9 @@ class ExploreRenderTest {
             scope=androidx.compose.runtime.rememberCoroutineScope()
             SriSuTheme {ExploreContent(state,{state=state.copy(section=it)},{},{},{},{},{},{_,_->},{},{},{},{},{null},global,saved)}
         }
-        compose.onNodeWithTag("pick-3").performClick()
+        compose.onNodeWithTag("explore-list").performScrollToIndex(12)
         compose.waitForIdle()
-        compose.onNodeWithTag("pick-3").assertIsSelected()
+        compose.onNodeWithTag("moment-13-13").assertIsDisplayed()
         compose.runOnIdle {state=state.copy(active=false,global=state.global.copy(fresh=false))}
         compose.waitForIdle()
         compose.runOnIdle {state=state.copy(active=true,global=state.global.copy(fresh=true),section="faves")}
@@ -196,8 +223,7 @@ class ExploreRenderTest {
         val savedIndex=saved.firstVisibleItemIndex;val savedOffset=saved.firstVisibleItemScrollOffset
         compose.runOnIdle {state=state.copy(section="global")}
         compose.waitForIdle()
-        compose.onNodeWithTag("pick-3").assertIsSelected()
-        compose.onNodeWithTag("moment-3-3").assertIsDisplayed()
+        compose.onNodeWithTag("moment-13-13").assertIsDisplayed()
         org.junit.Assert.assertEquals(savedIndex,saved.firstVisibleItemIndex)
         org.junit.Assert.assertEquals(savedOffset,saved.firstVisibleItemScrollOffset)
     }

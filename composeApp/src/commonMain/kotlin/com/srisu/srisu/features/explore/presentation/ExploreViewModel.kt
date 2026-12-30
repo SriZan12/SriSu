@@ -99,7 +99,11 @@ class ExploreViewModel(private val source: ExploreSource,private val faves: Fave
             ticker=viewModelScope.launch { var elapsed=0
                 while(isActive) { delay(1000); prune(); if(++elapsed%30==0) when {
                     state.value.followersOpen->loadFollowers()
-                    state.value.managing->library()
+                    state.value.managing->{
+                        library()
+                        // Library thumbnails inherit the active Faves feed’s authorization.
+                        if (state.value.section=="faves") validate("faves")
+                    }
                     else->validate(state.value.section)
                 } }
             }

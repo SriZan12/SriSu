@@ -17,6 +17,7 @@ import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
 import platform.Foundation.*
 import kotlin.test.Test
+import com.srisu.srisu.features.challenges.presentation.*
 
 /** iOS simulator Compose runtime, synthetic data; does not exercise native picker/camera. */
 @OptIn(ExperimentalTestApi::class)
@@ -28,6 +29,11 @@ class ChallengeIosRenderTest {
             setContent {Box(Modifier.size(width.dp,height.dp).testTag("moment-screen")) {SriSuTheme(darkTheme=dark) {Surface {ChallengeRenderFixture(name)}}}}
             mainClock.advanceTimeBy(500);waitForIdle()
             mainClock.advanceTimeBy(500);waitForIdle()
+            if (name == "drawing") {
+                onNodeWithText("Draw an idea").performClick()
+                mainClock.advanceTimeBy(256)
+                waitForIdle()
+            }
             val bitmap=onNodeWithTag("moment-screen").captureToImage().asSkiaBitmap()
             val png=Image.makeFromBitmap(bitmap).encodeToData(EncodedImageFormat.PNG)!!.bytes
             writePng(name,png)
@@ -41,6 +47,67 @@ class ChallengeIosRenderTest {
         bytes.usePinned {NSData.create(bytes=it.addressOf(0),length=bytes.size.toULong()).writeToFile(path,true)}
         println("CHALLENGE_RENDER $path")
     }
+    @Test fun drawThenInviteAndOpenTrail() {
+        runSkikoComposeUiTest(size = Size(780f, 1688f), density = Density(2f)) {
+            val state = androidx.compose.runtime.mutableStateOf(ChallengeState(home = ChallengeFixtures.home,
+                account = 1, loading = false, fresh = true))
+            var invited = false
+            setContent {
+                SriSuTheme {
+                    ChallengeContent(state.value, { state.value = state.value.copy(selected = null) }, {}, {}, {},
+                        { state.value = state.value.copy(selected = it) }, {},
+                        { apart, quick -> state.value = state.value.copy(apart = apart, quick = quick) },
+                        { state.value = state.value.copy(historyTab = it, selected = null) },
+                        {}, { invited = true }, {}, {}, {})
+                }
+            }
+            onNodeWithText("Works apart").performClick()
+            onNodeWithText("Draw an idea").performScrollTo().performClick()
+            mainClock.advanceTimeBy(850)
+            waitForIdle()
+            val first = kotlin.test.assertNotNull(state.value.selected)
+            kotlin.test.assertNotEquals("together", first.mode)
+            onNodeWithText("Draw again").performScrollTo().performClick()
+            waitForIdle()
+            kotlin.test.assertNotEquals(first.id, state.value.selected?.id)
+            onNodeWithText("Invite Sam").performScrollTo().performClick()
+            waitForIdle()
+            kotlin.test.assertTrue(invited)
+            onNodeWithContentDescription("Our trail").performClick()
+            onNodeWithText("See the idea").performScrollTo().assertIsDisplayed()
+        }
+    }
+
+    @Test fun partnerTrackOpensTheLinkedMessageWithoutChangingProgress() {
+        runSkikoComposeUiTest(size = Size(640f, 1280f), density = Density(2f, 1.3f)) {
+            var target: String? = null
+            val activity = ChallengeFixtures.collections.first().activities[1]
+            val active = ChallengeFixtures.session.copy(activity = activity, state = "active")
+            setContent {
+                SriSuTheme(darkTheme = true) {
+                    ChallengeContent(ChallengeState(home = ChallengeFixtures.home, session = active,
+                        account = 1, loading = false, fresh = true), {}, {}, {}, {}, {}, {}, { _, _ -> },
+                        {}, {}, {}, { error("Unexpected confirmation") }, {}, {},
+                        songs = ChallengeSongs(partner = "Shared track", partnerEvent = "demo-event"),
+                        songChat = { target = it })
+                }
+            }
+            onNodeWithText("Shared track").performScrollTo().performClick()
+            waitForIdle()
+            kotlin.test.assertEquals("demo-event", target)
+        }
+    }
+
+    @Test fun exportDrawing() = kotlinx.coroutines.test.runTest {
+        val portrait = listOf(PenLine(0, listOf(androidx.compose.ui.geometry.Offset(5f, 4f)))).portraitMedia()
+        kotlin.test.assertEquals(930, portrait.width)
+        kotlin.test.assertTrue(portrait.bytes.take(4) == listOf<Byte>(-119, 80, 78, 71))
+    }
+    @Test fun song()=render("song")
+    @Test fun songDark()=render("song-dark",dark=true,small=true)
+    @Test fun portrait()=render("portrait")
+    @Test fun unpaired()=render("unpaired")
+    @Test fun midDraw()=render("drawing")
     @Test fun catalogue()=render("catalogue")
     @Test fun invitation()=render("invited")
     @Test fun detail()=render("detail")

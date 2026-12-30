@@ -44,14 +44,15 @@ import org.koin.compose.viewmodel.koinViewModel
 
 @Composable fun ExploreScreen(onMoment: (Long)->Unit,onProfile: (Long)->Unit,onPreferences: ()->Unit,
     onBack: ()->Unit, vm: ExploreViewModel=koinViewModel(), onOpenMoment: (Long,Long)->Unit={couple,_->onMoment(couple)},
+    onDiscover: (Long, Long) -> Unit = onOpenMoment,
     onChat: () -> Unit, onCreate: () -> Unit, unreadCount: Int?, unseen: Boolean,
-    partnerName: String?, onShare: (Long,Long)->Unit,
+    partnerName: String?, onShare: (Long,Long)->Unit, onAppreciate:(Long,Long)->Unit,
     onTab: (BottomDestination) -> Unit, startOnOurs: Boolean, youTwo: @Composable () -> Unit) {
     val state by vm.state.collectAsStateWithLifecycle()
     ExploreContent(state,vm::select,vm::refresh,vm::more,vm::broader,vm::manage,vm::library,
         vm::fave,vm::retryFave,onMoment,onProfile,onPreferences,vm::image,onBack=onBack,
-        onQuery=vm::setQuery,onInterest=vm::selectInterest,onOpenMoment=onOpenMoment, onChat=onChat, onCreate=onCreate,
-        partnerName=partnerName, onShare=onShare, unreadCount=unreadCount, unseen=unseen, onTab=onTab, youTwo=youTwo, startOnOurs=startOnOurs, onFeedActive=vm::active,
+        onQuery=vm::setQuery,onInterest=vm::selectInterest,onOpenMoment=onOpenMoment, onDiscover=onDiscover, onChat=onChat, onCreate=onCreate,
+        partnerName=partnerName, onShare=onShare, onAppreciate=onAppreciate, unreadCount=unreadCount, unseen=unseen, onTab=onTab, youTwo=youTwo, startOnOurs=startOnOurs, onFeedActive=vm::active,
         onFollowers=vm::showFollowers,onLoadFollowers=vm::loadFollowers,
         onRetryInterests={vm.loadInterests(force=true)},onLoadFollow=vm::loadFollow,onFollow={id,desired->vm.follow(id,desired,shareIdentity=desired)})
 }
@@ -63,10 +64,11 @@ import org.koin.compose.viewmodel.koinViewModel
     onPreferences: ()->Unit,loadImage: suspend (String)->ByteArray?,
     globalScroll: LazyListState=rememberLazyListState(),favesScroll: LazyListState=rememberLazyListState(),onBack: (() -> Unit)?=null,
     onQuery: (String)->Unit={},onInterest: (Int?)->Unit={},onOpenMoment: (Long,Long)->Unit={couple,_->onMoment(couple)},
+    onDiscover: (Long, Long) -> Unit = onOpenMoment,
     onFollowers: (Boolean)->Unit={},onLoadFollowers: (Boolean)->Unit={},
     onRetryInterests: ()->Unit={},onLoadFollow: (Long)->Unit={},onFollow: (Long,Boolean)->Unit={_,_->},
     onChat: () -> Unit={}, onCreate: () -> Unit={}, unreadCount: Int?=null,
-    partnerName: String?=null, onShare: (Long,Long)->Unit={_,_->},
+    partnerName: String?=null, onShare: (Long,Long)->Unit={_,_->}, onAppreciate:(Long,Long)->Unit=onOpenMoment,
     startOnOurs: Boolean=false, onFeedActive: (Boolean)->Unit={},
     unseen: Boolean=false, onTab: ((BottomDestination) -> Unit)?=null, youTwo: @Composable () -> Unit={}) {
     val colors=MaterialTheme.colorScheme; val space=MaterialTheme.spacing; val feed=state.feed
@@ -74,7 +76,7 @@ import org.koin.compose.viewmodel.koinViewModel
     var searching by rememberSaveable {mutableStateOf(false)}
     var ours by rememberSaveable { mutableStateOf(startOnOurs) }
     if (!ours) MomentLifecycle(onFeedActive)
-    val selectedId = rememberSaveable { mutableStateOf<Long?>(null) }
+    val gallery = androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState()
     val choose: (String)->Unit = { tab ->
         ours = tab == "ours"
         if (!ours) onSelect(tab)
@@ -132,17 +134,13 @@ import org.koin.compose.viewmodel.koinViewModel
     val journal=state.section=="faves"
     val entries=remember(rows,journal) { if (journal) journalEntries(rows) else emptyList() }
     val discover = !ours && !journal && !searching
-    val hasReel = discover && rows.isNotEmpty() && authorized
-    val discoverHeader: @Composable () -> Unit = {
-        DiscoverHeader(startOnOurs, hasReel, back, {requestKeyboard=true;searching=true},choose,
-            unseen,onPreferences,onCreate,onChat,unreadCount)
-    }
+    val hasGallery = discover && rows.isNotEmpty() && authorized
     Surface(color=colors.background,modifier=Modifier.fillMaxSize()) {
-        if(hasReel && showBar) Spacer(Modifier.fillMaxSize().systemBarsPadding().background(ExploreTokens.cinema))
-        Box(Modifier.fillMaxSize(),contentAlignment=Alignment.TopCenter) { Column(Modifier.padding(bottom=if (compact || hasReel || ours) reserved else 0.dp).consumeWindowInsets(PaddingValues(bottom=reserved))
+        Box(Modifier.fillMaxSize(),contentAlignment=Alignment.TopCenter) { Column(Modifier.padding(bottom=if (compact || hasGallery || ours) reserved else 0.dp).consumeWindowInsets(PaddingValues(bottom=reserved))
             .safeDrawingPadding().imePadding().widthIn(max=ExploreTokens.maxWidth).fillMaxSize()) {
             if(state.managing || state.followersOpen) {
-                ExploreLibrary(state,back,onManage,onFollowers,onLibrary,onLoadFollowers,onSelect,onProfile,onMoment,onFave,onRetryFave,loadImage)
+                ExploreLibrary(state,back,onManage,onFollowers,onLibrary,onLoadFollowers,onSelect,onProfile,onMoment,onFave,onRetryFave,loadImage,
+                    search={onFollowers(false);onManage(false);choose("global");requestKeyboard=true;searching=true})
             } else {
                 when {
                     searching -> Row(Modifier.fillMaxWidth().padding(10.dp, 4.dp), verticalAlignment=Alignment.CenterVertically) {
@@ -153,26 +151,24 @@ import org.koin.compose.viewmodel.koinViewModel
                             onQuery(text)
                         }, Modifier.weight(1f), requestKeyboard)
                     }
-                    discover -> if(!hasReel) discoverHeader()
                     else -> MomentsHeader(if (ours) "ours" else state.section,unreadCount,unseen,onCreate,onChat,choose)
                 }
                 if (ours) {
                     Box(Modifier.weight(1f)) { youTwo() }
-                    Row(Modifier.fillMaxWidth().padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically) {
-                        listOf("faves" to "Faves", "global" to "Discover").forEach { (tab,title) ->
-                            if (tab=="global") VerticalDivider(Modifier.height(18.dp))
-                            TextButton(onClick={choose(tab)},modifier=Modifier.weight(1f).heightIn(min=48.dp)) {
-                                Icon(if(tab=="faves") Icons.Outlined.StarBorder else Icons.Outlined.Explore,
-                                    null,Modifier.size(20.dp),tint=colors.onSurface)
-                                Text(title,Modifier.padding(start=7.dp),style=ExploreTokens.topicStyle,color=colors.onSurface)
-                            }
+                } else {
+                    if(discover) Row(Modifier.fillMaxWidth().padding(horizontal=16.dp).heightIn(min=54.dp),
+                        verticalAlignment=Alignment.CenterVertically) {
+                        Text("Out in the world",Modifier.weight(1f),style=ExploreTokens.subhead)
+                        TextButton(onClick={requestKeyboard=true;searching=true},
+                            modifier=Modifier.semantics {contentDescription="Search couples or interests"}) {
+                            Icon(Icons.Outlined.Search,null,Modifier.size(20.dp),tint=ExploreTokens.accent(colors))
+                            Text(" Explore",color=ExploreTokens.accent(colors))
                         }
                     }
-                } else PullToRefreshBox(isRefreshing=feed.refreshing,onRefresh=onRefresh,modifier=Modifier.weight(1f).fillMaxWidth().testTag("explore-pull-refresh")) {
-                    if (hasReel) {
+                    PullToRefreshBox(isRefreshing=feed.refreshing,onRefresh=onRefresh,modifier=Modifier.weight(1f).fillMaxWidth().testTag("explore-pull-refresh")) {
+                    if (hasGallery) {
                         key(state.imageRevision) {
-                            DiscoverReel(rows,state,remember { selectedId.value },{ selectedId.value=it },partnerName,loadImage,onOpenMoment,
-                                onMoment,onProfile,changeFave,onRetryFave,onShare,onMore,onRefresh,discoverHeader)
+                            DiscoverGallery(rows,state,gallery,loadImage,onDiscover,onProfile,changeFave,onRetryFave,onMore,onRefresh,onPreferences)
                         }
                     } else
                     LazyColumn(state=when { searching -> searchScroll; state.section=="global" -> globalScroll; else -> favesScroll },
@@ -183,23 +179,17 @@ import org.koin.compose.viewmodel.koinViewModel
                                 .semantics { contentDescription="Your Faves and followers" }
                                 .clickable(role=Role.Button) { onManage(true) },
                                 verticalAlignment=Alignment.CenterVertically) {
-                                Icon(painterResource(Res.drawable.discover_lock), null, Modifier.size(15.dp), tint=colors.onSurfaceVariant)
-                                Text("Last 24 hours", Modifier.weight(1f).padding(start=6.dp), style=MaterialTheme.typography.bodySmall, color=colors.onSurfaceVariant)
-                                Text("Your Faves" + (state.savedTotal?.let { " · $it" } ?: ""),style=MaterialTheme.typography.labelLarge)
-                                Icon(painterResource(Res.drawable.discover_arrow),null,Modifier.padding(start=6.dp).size(14.dp))
+                                Text("Last 24 hours", Modifier.weight(1f), style=ExploreTokens.subhead)
+                                Icon(Icons.Outlined.Lock,null,Modifier.size(14.dp),tint=ExploreTokens.accent(colors))
+                                Text(state.savedTotal?.let { " $it saved" } ?: " Saved",style=MaterialTheme.typography.labelLarge,color=ExploreTokens.accent(colors))
+                                Icon(Icons.Outlined.ChevronRight,null,Modifier.size(18.dp),tint=ExploreTokens.accent(colors))
                             }
                         }
                         if(!journal) {
-                            if(!searching) item("find") {
-                                TextButton(onClick={requestKeyboard=true;searching=true}) {
-                                    Text("Search by name or interest")
-                                }
-                            }
                             if(searching && !filtered && state.interestsLoading && state.interests.isEmpty()) item("interest-loading") {Text("Loading interests…",style=MaterialTheme.typography.bodySmall,color=colors.onSurfaceVariant)}
                             if(searching) state.interestsError?.let {item("interest-error") {TextButton(onClick=onRetryInterests) {Text("Retry interests",style=MaterialTheme.typography.bodySmall)}}}
                             if(searching && state.interests.isNotEmpty() && !filtered) item("interests") {
                                 Row(verticalAlignment=Alignment.CenterVertically) {
-                                    Text("Try",Modifier.padding(end=8.dp),style=MaterialTheme.typography.bodySmall,color=colors.onSurfaceVariant)
                                     LazyRow(horizontalArrangement=Arrangement.spacedBy(space.small)) {
                                         items(topics,key={it.id}) {interest->
                                             Box(Modifier.heightIn(min=48.dp).clickable(role=Role.Button) {
@@ -208,7 +198,7 @@ import org.koin.compose.viewmodel.koinViewModel
                                                 searching=true
                                                 onInterest(interest.id)
                                             },contentAlignment=Alignment.Center) {
-                                                Surface(shape=MaterialTheme.shapes.pill,color=ExploreTokens.paper(colors),shadowElevation=1.dp) {
+                                                Surface(shape=MaterialTheme.shapes.pill,color=colors.surfaceContainer) {
                                                     Text(interest.label,Modifier.padding(16.dp,9.dp),style=ExploreTokens.topicStyle)
                                                 }
                                             }
@@ -217,15 +207,18 @@ import org.koin.compose.viewmodel.koinViewModel
                                 }
                             }
                         }
-                        if((feed.loading && rows.isEmpty()) || (!feed.fresh && feed.error==null && (discover || rows.isEmpty()))) item("loading") {ExploreSkeleton(journal, 1)}
+                        if((feed.loading && rows.isEmpty()) || (!feed.fresh && feed.error==null && (discover || rows.isEmpty()))) item("loading") {ExploreSkeleton(journal, if(discover) 2 else 1)}
                         feed.error?.let {item("error") {MomentError(it,onRefresh)}}
                         if(feed.fresh && !feed.loading && rows.isEmpty() && feed.error==null) {
-                            item("empty") { ExploreEmpty(state.section,feed.emptyReason,filtered) }
+                            item("empty") {
+                                ExploreEmpty(state.section,feed.emptyReason,filtered)
+                            }
                             item("empty-actions") {
-                                FlowRow(horizontalArrangement=Arrangement.spacedBy(space.small)) {
+                                FlowRow(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(space.small,Alignment.CenterHorizontally)) {
                                     when {
                                         filtered -> TextButton(onClick={onQuery("");onInterest(null)}) {Text("Clear search")}
-                                        state.section=="faves" -> Button(onClick={onSelect("global")}) {Text("Find couples")}
+                                        journal && feed.emptyReason!="no_faves" -> Button(onClick={onManage(true)}) {Text("View saved couples")}
+                                        journal -> Button(onClick={onSelect("global")}) {Text("Find couples")}
                                         else -> {
                                             TextButton(onClick=onRefresh) { Text("Try again") }
                                             TextButton(onClick=onBroader) { Text("Explore more widely") }
@@ -236,7 +229,10 @@ import org.koin.compose.viewmodel.koinViewModel
                         }
                         if (searching && rows.isNotEmpty()) {
                             discoveryGroups(rows, true, filtered, state.myInterests, feed.next != null).forEach { (title, cards) ->
-                                item("heading-$title") { ExploreSection(title) }
+                                item("heading-$title") {
+                                    if (!filtered && title=="LOVE WHAT YOU LOVE") Text("Explore couples",style=ExploreTokens.subhead)
+                                    else ExploreSection(title)
+                                }
                                 items(cards, key={"couple-${it.couple.id}"}, contentType={"result"}) { card ->
                                     ProtectedExploreContent(authorized) { key(authorized,state.imageRevision) {
                                         ExploreCoupleCard(card,state.preferences[card.couple.id],
@@ -246,14 +242,18 @@ import org.koin.compose.viewmodel.koinViewModel
                                     }}
                                 }
                             }
+                            item("private-stars") {
+                                Text("Stars are private. Follow separately from a couple’s page.",
+                                    style=MaterialTheme.typography.bodySmall,color=colors.onSurfaceVariant)
+                            }
                         } else if (journal && rows.isNotEmpty()) {
                             items(entries,key={"entry-${it.card.couple.id}-${it.moment.id}"},contentType={"journal"}) { entry ->
                                 val id=entry.card.couple.id
                                 ProtectedExploreContent(authorized) {
                                     key(authorized,state.imageRevision) {
-                                        JournalMoment(entry,authorized,state.preferences[id],{ url->if(authorized) loadImage(url) else null },
+                                        JournalMoment(entry,authorized,feed.serverTime,partnerName,{ url->if(authorized) loadImage(url) else null },
                                             {onOpenMoment(id,entry.moment.id)},{onMoment(id)},{onProfile(id)},
-                                            {changeFave(id,it)},{onRetryFave(id)},{optionsFor=entry.card.couple;onLoadFollow(id)})
+                                            {onShare(id,entry.moment.id)},{onAppreciate(id,entry.moment.id)},{optionsFor=entry.card.couple;onLoadFollow(id)})
                                     }
                                 }
                             }
@@ -276,6 +276,7 @@ import org.koin.compose.viewmodel.koinViewModel
                 }
             }
         }
+        }
         SnackbarHost(feedback, Modifier.align(Alignment.BottomCenter).padding(bottom=reserved).navigationBarsPadding().imePadding())
         if (showBar && onTab != null) Box(Modifier.align(Alignment.BottomCenter).onSizeChanged {barHeight=it.height}) {
             AppBottomBar(onTab, BottomDestination.MOMENTS, true)
@@ -284,6 +285,10 @@ import org.koin.compose.viewmodel.koinViewModel
     }
     optionsFor?.let {couple->
         ModalBottomSheet(onDismissRequest={optionsFor=null},sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true)) {
+            val id=couple.id
+            val saved=state.preferences[id]?.confirmed ?: true
+            TextButton(onClick={optionsFor=null;onProfile(id)}) {Text("View couple")}
+            FaveControl(id,saved,state.preferences[id],{key,value->optionsFor=null;changeFave(key,value)},onRetryFave)
             PublicFollowActions(couple,state.following[couple.id],onFollow={desired->if(desired) {optionsFor=null;confirmFollow=couple} else onFollow(couple.id,false)},onRetry={onLoadFollow(couple.id)})
         }
     }
@@ -327,19 +332,10 @@ internal fun discoveryGroups(cards: List<ExploreCard>, searching: Boolean, filte
 @Composable internal fun ExploreTab(label:String,selected:Boolean,onClick:()->Unit,modifier:Modifier=Modifier,dot:Boolean=false) {
     val colors=MaterialTheme.colorScheme
     Box(modifier.heightIn(min=44.dp).semantics {this.selected=selected}.clickable(role=Role.Tab,onClick=onClick),contentAlignment=Alignment.Center) {
-        Surface(shape=MaterialTheme.shapes.pill,color=if(selected) colors.primary else ExploreTokens.paper(colors),contentColor=if(selected) colors.onPrimary else colors.onSurface) {
-            Row(Modifier.padding(horizontal=9.dp,vertical=7.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)) {
-                val icon=when(label) {
-                    "Faves" -> Res.drawable.discover_star
-                    "Discover" -> Res.drawable.discover_globe
-                    "You two" -> Res.drawable.discover_lock
-                    else -> null
-                }
-                if(icon!=null) Icon(painterResource(icon),null,Modifier.size(14.dp))
-                Text(label,style=ExploreTokens.tabStyle)
-                if(dot) Box(Modifier.size(6.dp).background(HomeSpace.orange,CircleShape).semantics {contentDescription="New Moments"})
-            }
-        }
+        Text(label,Modifier.padding(vertical=10.dp),style=ExploreTokens.tabStyle,
+            color=if(selected) colors.onSurface else colors.onSurfaceVariant)
+        if(selected) Box(Modifier.align(Alignment.BottomCenter).width(90.dp).height(3.dp)
+            .background(ExploreTokens.flame,MaterialTheme.shapes.pill))
     }
 }
 
@@ -348,7 +344,7 @@ internal fun discoveryGroups(cards: List<ExploreCard>, searching: Boolean, filte
     val requester=remember {FocusRequester()}
     val colors=MaterialTheme.colorScheme
     LaunchedEffect(focused) {if(focused) requester.requestFocus()}
-    Surface(modifier,shape=MaterialTheme.shapes.pill,color=ExploreTokens.paper(colors),shadowElevation=1.dp) {
+    Surface(modifier,shape=MaterialTheme.shapes.pill,color=colors.surfaceContainer) {
         BasicTextField(value=query,onValueChange=onQuery,
             modifier=Modifier.fillMaxWidth().focusRequester(requester).testTag("explore-search"),
             singleLine=true,textStyle=MaterialTheme.typography.bodyMedium.copy(color=colors.onSurface),
@@ -358,7 +354,7 @@ internal fun discoveryGroups(cards: List<ExploreCard>, searching: Boolean, filte
                 Row(Modifier.heightIn(min=48.dp).padding(start=14.dp),verticalAlignment=Alignment.CenterVertically) {
                     Icon(painterResource(Res.drawable.discover_small_search),null,Modifier.size(16.dp))
                     Box(Modifier.weight(1f).padding(horizontal=8.dp)) {
-                        if(query.isEmpty()) Text("Names, couple name, or what they love",style=MaterialTheme.typography.bodyMedium,
+                        if(query.isEmpty()) Text("Couples or interests",style=MaterialTheme.typography.bodyMedium,
                             color=colors.onSurfaceVariant,maxLines=1,overflow=TextOverflow.Ellipsis)
                         field()
                     }
@@ -396,11 +392,12 @@ internal fun discoveryGroups(cards: List<ExploreCard>, searching: Boolean, filte
                     style=MaterialTheme.typography.bodySmall,color=colors.onSurfaceVariant,maxLines=2,overflow=TextOverflow.Ellipsis)
             }
         }
-        FaveControl(card.couple.id,card.isFaved,status,onFave,onRetry)
+        if (status?.error!=null) TextButton({onRetry(card.couple.id)}) {Text("Retry save")}
+        else PrivateStar(card,status,false,true) { onFave(card.couple.id,it) }
     }
 }
 
-@Composable internal fun ExplorePreview(moment:MomentPreview,loadImage:suspend(String)->ByteArray?,modifier:Modifier,description:String?) {
+@Composable internal fun ExplorePreview(moment:MomentPreview,loadImage:suspend(String)->ByteArray?,modifier:Modifier,description:String?,thumbnail:Boolean=false) {
     val colors=MaterialTheme.colorScheme
     Box(modifier.background(colors.surfaceContainerHigh)) {
         if(moment.photos.isEmpty() && moment.posterUrl==null) {
@@ -408,7 +405,11 @@ internal fun discoveryGroups(cards: List<ExploreCard>, searching: Boolean, filte
                 Icon(Icons.Outlined.FormatQuote,description,Modifier.size(MaterialTheme.spacing.icon))
                 Text(moment.caption.ifBlank {"A little moment"},style=MaterialTheme.typography.bodySmall,maxLines=4,overflow=TextOverflow.Ellipsis)
             }
-        } else GuardedMomentImage(moment.posterUrl ?: moment.photos.firstOrNull()?.image,loadImage,description,Modifier.fillMaxSize())
+        } else {
+            val photo=moment.photos.firstOrNull()
+            val url=if(thumbnail) photo?.previewUrl else photo?.feedUrl
+            GuardedMomentImage(url ?: moment.posterUrl ?: photo?.image,loadImage,description,Modifier.fillMaxSize())
+        }
         if(moment.mediaKind=="video" || moment.photos.any {it.video!=null}) Surface(color=colors.mediaBackground.copy(alpha=.72f),contentColor=colors.onMedia,
             shape=MaterialTheme.shapes.pill,modifier=Modifier.align(Alignment.BottomEnd).padding(MaterialTheme.spacing.tiny)) {
             Icon(Icons.Outlined.PlayArrow,"Video",Modifier.padding(MaterialTheme.spacing.tiny).size(MaterialTheme.spacing.icon))
@@ -421,10 +422,10 @@ internal fun discoveryGroups(cards: List<ExploreCard>, searching: Boolean, filte
     Column(horizontalAlignment=Alignment.End) {
         FilledTonalButton(onClick={onFave(id,!saved)},enabled=status?.pending!=true,
             contentPadding=PaddingValues(horizontal=space.compact,vertical=space.small),
-            colors=ButtonDefaults.filledTonalButtonColors(containerColor=if(saved) ExploreTokens.saved(colors) else colors.primary,contentColor=if(saved) colors.onSurface else colors.onPrimary),
+            colors=ButtonDefaults.filledTonalButtonColors(containerColor=colors.surfaceContainer,contentColor=if(saved) ExploreTokens.accent(colors) else colors.onSurface),
             modifier=Modifier.semantics {contentDescription=if(saved) "Remove couple from your private Faves" else "Save couple to your private Faves"}) {
             Icon(painterResource(if(saved) Res.drawable.discover_faved else Res.drawable.discover_fave),null,Modifier.size(16.dp),tint=if(saved) HomeSpace.orange else LocalContentColor.current)
-            Spacer(Modifier.width(space.tiny));Text(if(status?.pending==true) "Saving…" else if(saved) "Faved" else "Fave",style=MaterialTheme.typography.bodySmall)
+            Spacer(Modifier.width(space.tiny));Text(if(status?.pending==true) "Saving…" else if(saved) "Saved" else "Fave",style=MaterialTheme.typography.bodySmall)
         }
         if(status?.error!=null) TextButton(onClick={onRetry(id)}) {Text("Retry save",color=colors.error,style=MaterialTheme.typography.bodySmall)}
     }
@@ -458,19 +459,16 @@ internal fun discoveryGroups(cards: List<ExploreCard>, searching: Boolean, filte
 
 @Composable private fun ExploreEmpty(section:String,reason:String?,filtered:Boolean) {
     val space=MaterialTheme.spacing
-    Column(Modifier.fillMaxWidth().padding(vertical=space.section),verticalArrangement=Arrangement.spacedBy(space.compact)) {
-        Icon(if(section=="faves") Icons.Outlined.StarBorder else Icons.Outlined.Public,null,Modifier.size(space.large))
-        Text(when {filtered->"No couples found";section=="global"->"A quiet moment here";reason=="no_faves"->"Keep your favourites close";else->"Your Faves are still here"},style=ExploreTokens.editorial())
+    Column(Modifier.fillMaxWidth().padding(top=space.section).padding(horizontal=20.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(space.compact)) {
+        Image(painterResource(Res.drawable.between_stamp),null,Modifier.size(76.dp))
+        Text(when {filtered->"No couples found";section=="global"->"A quiet moment here";reason=="no_faves"->"Keep your favourites close";else->"All quiet here"},style=ExploreTokens.subhead)
         Text(when {filtered->"Try another name or interest. Only details couples choose to share can be found."
             section=="global"->"There are no public Moments to explore right now."
             reason=="no_faves"->"Save couples you enjoy. Their public Moments will appear here, just for you."
-            else->"No active public Moments right now. Your saved couples are still in Your Faves."},style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
+            else->"Your saved couples haven’t posted anything public in the last day."},textAlign=androidx.compose.ui.text.style.TextAlign.Center,style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
 @Composable internal fun ExploreAvatar(url:String?,loadImage:suspend(String)->ByteArray?,description:String?,modifier:Modifier) {
-    val colors=MaterialTheme.colorScheme
-    MaterialTheme(colorScheme=colors.copy(secondaryContainer=colors.surfaceContainerHigh,onSecondaryContainer=colors.onSurfaceVariant)) {
-        GuardedMomentImage(url,loadImage,description,modifier,avatar=true)
-    }
+    GuardedMomentImage(url,loadImage,description,modifier,avatar=true)
 }

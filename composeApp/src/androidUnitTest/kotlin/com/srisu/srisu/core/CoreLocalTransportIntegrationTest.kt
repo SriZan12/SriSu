@@ -70,14 +70,14 @@ class CoreLocalTransportIntegrationTest {
                 assertEquals(1L,registered.response?.version)
                 val prefs=assertNotNull(assertIs<NetworkAPIResult.Success<com.srisu.srisu.features.notifications.NotificationPreferences?>>(notifications.preferences().result).response)
                 assertTrue(com.srisu.srisu.features.notifications.NOTIFICATION_CATALOGUE in prefs.capabilities)
-                assertEquals(false,prefs.categories["status"])
+                assertEquals(true,prefs.categories["status"])
                 val changed=assertNotNull(assertIs<NetworkAPIResult.Success<com.srisu.srisu.features.notifications.NotificationPreferences?>>(notifications.save(
-                    com.srisu.srisu.features.notifications.PreferenceWrite(prefs.revision,false,true,true,"1h",categories=mapOf("plans" to false,"status" to true))).result).response)
+                    com.srisu.srisu.features.notifications.PreferenceWrite(prefs.revision,false,true,true,"1h",categories=mapOf("plans" to false,"status" to false))).result).response)
                 assertFalse(changed.push);assertNotNull(changed.muteUntil)
                 val toggled=assertNotNull(assertIs<NetworkAPIResult.Success<com.srisu.srisu.features.notifications.NotificationPreferences?>>(notifications.save(
                     com.srisu.srisu.features.notifications.PreferenceWrite(changed.revision,true,false,true)).result).response)
                 assertEquals(false,toggled.categories["plans"])
-                assertEquals(true,toggled.categories["status"])
+                assertEquals(false,toggled.categories["status"])
                 assertTrue(toggled.push);assertFalse(toggled.chat)
                 assertEquals(changed.muteUntil,toggled.muteUntil)
                 assertEquals(404,assertIs<NetworkAPIResult.Error<*>>(notifications.resolve(java.util.UUID.randomUUID().toString()).result).failure.status)

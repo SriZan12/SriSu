@@ -4,7 +4,7 @@ import androidx.lifecycle.viewModelScope
 import com.srisu.srisu.core.config.ApiEnvironment
 import com.srisu.srisu.features.challenges.data.*
 import com.srisu.srisu.features.challenges.presentation.*
-import com.srisu.srisu.features.chat.matrix.MatrixChatMessage
+import com.srisu.srisu.features.chat.matrix.*
 import com.srisu.srisu.features.moments.MomentFixtures
 import com.srisu.srisu.features.sparks.FakeSparkMatrix
 import kotlinx.coroutines.*
@@ -165,6 +165,38 @@ class ChallengeStateTest {
         assertEquals("active", vm.state.value.session?.state)
         vm.viewModelScope.cancel()
     }
+    @Test fun aSongUsesTheVerifiedCardWithoutConfirmingAndStopsOnPartnerPause() = runTest {
+        val activity = ChallengeFixtures.collections.first().activities[1]
+        val source = FakeChallenges()
+        source.session = source.session.copy(activity = activity, state = "active", roomId = "room",
+            cardEventId = "card", epoch = 1L, matrixRoomId = "!room:example.invalid")
+        val card = MatrixChatMessage("card", "", "partner", false, 1, MatrixMessageDelivery.SENT,
+            challengeReference = ChallengeReference(source.session.id, source.session.couple))
+        val deliveries = mutableListOf<String>()
+        var closes = 0
+        val matrix = object : MatrixChatRepository by FakeSparkMatrix() {
+            override fun observeRoom(roomId: String) = kotlinx.coroutines.flow.flowOf(
+                MatrixChatRoomState(roomId, listOf(card), MatrixChatAvailability.Ready(), accountId = 1))
+            override suspend fun sendReply(roomId: String, text: String, replyTo: String): Result<String> {
+                deliveries += replyTo
+                return Result.success("transaction")
+            }
+            override fun closeSummary(owner: MatrixChatRoomOwner) { closes++ }
+        }
+        val vm = ChallengeViewModel(source, matrix, MomentFixtures.sessions(), environment)
+        val session = source.session
+        vm.open(session.id); runCurrent()
+        vm.contribute(session, "🎶 Song", emptyList())
+        source.session = session.copy(state = "paused")
+        assertFails { vm.contribute(session, "🎶 Song", emptyList()) }
+        source.session = session.copy(epoch = 2)
+        assertFails { vm.contribute(session, "🎶 Song", emptyList()) }
+        assertEquals(3, closes)
+        assertEquals(listOf("card"), deliveries)
+        assertTrue(source.requests.isEmpty())
+        vm.viewModelScope.cancel()
+    }
+
     @Test fun referencesAreBoundedAndChatIdentitySurvivesRetry() {
         val ref = ChallengeReference(ChallengeFixtures.session.id,3)
         assertEquals(ref, ChallengeReference.parse(ref.url))

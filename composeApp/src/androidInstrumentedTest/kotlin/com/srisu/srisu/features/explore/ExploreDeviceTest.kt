@@ -77,15 +77,15 @@ class ExploreDeviceTest {
         show();capture("discover")
         compose.onNodeWithTag("moment-1-101").performClick()
         compose.onNodeWithTag("private-fave-1").performClick()
-        compose.onNodeWithText("+3").performClick()
-        assertEquals(listOf("moment:1:101", "fave:1:true", "sequence:1"), actions)
+        compose.onNodeWithText("4").assertIsDisplayed()
+        assertEquals(listOf("moment:1:101", "fave:1:true"), actions)
         compose.onNodeWithContentDescription("Search couples or interests").performClick()
         compose.onNodeWithTag("explore-search").assertIsFocused().performTextInput("Hiking")
         compose.onNodeWithTag("explore-search").assertTextContains("Hiking");capture("keyboard")
         compose.onNodeWithTag("explore-search").performImeAction()
         capture("results")
         compose.onNodeWithContentDescription("Go back").performClick()
-        compose.onNodeWithContentDescription("Faves").performClick();capture("faves")
+        compose.onNodeWithText("Faves").performClick();capture("faves")
         compose.onNodeWithTag("explore-list").performScrollToNode(hasTestTag("moment-1-102"))
         compose.onNodeWithTag("moment-1-102").performScrollTo().performClick()
         compose.onNodeWithTag("explore-list").performScrollToIndex(0)
@@ -106,27 +106,28 @@ class ExploreDeviceTest {
         compose.onNodeWithText("Undo").performClick()
         assertEquals(listOf("fave:1:true", "fave:1:false"), actions)
     }
-    @Test fun swipeAndShowPartnerUseTheSameMoment() {
+    @Test fun galleryAndJournalTargetTheSelectedMoment() {
         show()
-        compose.onNodeWithTag("discover-pager").performTouchInput { swipeLeft() }
-        compose.waitForIdle()
-        compose.onNodeWithTag("pick-2").assertIsSelected()
-        compose.onNodeWithText("Show Kanchu").performScrollTo().performClick()
-        assertEquals(listOf("share:2:201"),actions)
+        compose.onNodeWithTag("moment-2-201").performClick()
+        compose.onNodeWithText("Faves").performClick()
+        compose.onAllNodesWithText("Show Kanchu").onFirst().performScrollTo().performClick()
+        compose.onAllNodesWithText("Appreciate").onFirst().performClick()
+        assertEquals(listOf("moment:2:201","share:1:101","moment:1:101"),actions)
     }
     @Test fun scrollAndManualRefresh() {
         show()
-        compose.onNodeWithTag("discover-fan").performScrollToIndex(29)
-        compose.onNodeWithTag("pick-30").performClick()
+        compose.onNodeWithTag("explore-list").performScrollToIndex(29)
+        compose.onNodeWithTag("moment-30-3001").assertIsDisplayed()
         compose.waitForIdle()
         compose.onNodeWithText("Maya & Kiran 30").performClick();assertTrue(actions.contains("profile:30"))
+        compose.onNodeWithTag("explore-list").performScrollToIndex(0)
         assertFalse(actions.contains("refresh"))
         compose.onNodeWithTag("explore-pull-refresh").performTouchInput {swipeDown(startY=height*.15f,endY=height*.85f,durationMillis=650)}
         compose.waitUntil(5000) {actions.contains("refresh")}
     }
     @Test fun darkSmallLargeTextEmpty() {
         show(scale=1.8f,dark=true,width=320);capture("dark-small-large")
-        compose.onNodeWithContentDescription("Faves").performClick()
+        compose.onNodeWithText("Faves").performClick()
         compose.runOnIdle {state=state.copy(faves=ExploreFeed(loaded=true,fresh=true,emptyReason="no_faves"))}
         compose.onNodeWithText("Keep your favourites close").assertIsDisplayed()
         compose.onNodeWithTag("explore-list").performScrollToNode(hasText("Find couples"))
@@ -152,8 +153,8 @@ class ExploreDeviceTest {
         }
         compose.activityRule.scenario.onActivity {it.window.addOnFrameMetricsAvailableListener(listener,android.os.Handler(thread.looper))}
         try {
-            repeat(4) {compose.onNodeWithTag("discover-pager").performTouchInput {swipeLeft(durationMillis=450)}}
-            repeat(4) {compose.onNodeWithTag("discover-pager").performTouchInput {swipeRight(durationMillis=450)}}
+            repeat(4) {compose.onNodeWithTag("explore-list").performTouchInput {swipeUp(durationMillis=450)}}
+            repeat(4) {compose.onNodeWithTag("explore-list").performTouchInput {swipeDown(durationMillis=450)}}
             compose.waitForIdle()
         } finally {
             compose.activityRule.scenario.onActivity {it.window.removeOnFrameMetricsAvailableListener(listener)}
@@ -163,7 +164,7 @@ class ExploreDeviceTest {
         assertTrue("Real Android window frames must be sampled",values.isNotEmpty())
         fun percentile(p:Double)=values[((values.size-1)*p).toInt()]/1_000_000.0
         val cpu=synchronized(cpuTimes) {cpuTimes.sorted()}
-        val report=org.json.JSONObject().put("scope","Android emulator debug build, synthetic local images; not a release benchmark")
+        val report=org.json.JSONObject().put("scope","Android debug build with synthetic local images")
             .put("frames",values.size).put("p50_ms",percentile(.5)).put("p95_ms",percentile(.95))
             .put("layout_draw_animation_p95_ms",cpu[((cpu.size-1)*.95).toInt()]/1_000_000.0)
             .put("missed_deadline",if(android.os.Build.VERSION.SDK_INT >= 31) late.get() else org.json.JSONObject.NULL)

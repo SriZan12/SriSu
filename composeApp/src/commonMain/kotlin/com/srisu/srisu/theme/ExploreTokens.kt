@@ -31,3 +31,12 @@ object ExploreTokens {
 
 internal val ExploreTokens.star get() = Color(0xFFFFBB72)
 internal val ExploreTokens.cinema get() = Color(0xFF191916)
+
+internal val ExploreTokens.seal get() = Color(0xFFFFF6E7)
+internal val ExploreTokens.flame get() = Color(0xFFEB572B)
+internal val ExploreTokens.roundPhoto get() = RoundedCornerShape(20.dp)
+internal val ExploreTokens.coverShape get() = RoundedCornerShape(28.dp)
+internal val ExploreTokens.subhead @Composable get() =
+    MaterialTheme.typography.titleMedium.copy(fontSize=18.sp, lineHeight=23.sp, fontWeight=FontWeight.Bold)
+internal fun ExploreTokens.accent(colors: ColorScheme) =
+    if (colors.background == LightBackground) Color(0xFFAE401A) else star

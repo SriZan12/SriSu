@@ -200,12 +200,17 @@ internal fun DateTicket(title: String, status: String, time: String? = null) {
     }
 }
 
-private const val SONG_PREFIX = "🎶 "
+internal const val SONG_PREFIX = "🎶 "
 
-internal fun List<MatrixChatMessage>.sharedSong(card: String, mine: Boolean): String? =
+internal fun List<MatrixChatMessage>.songReply(card: String, mine: Boolean): MatrixChatMessage? =
     lastOrNull { it.replyTo == card && it.mine == mine && !it.deleted && !it.unavailable &&
         it.delivery == MatrixMessageDelivery.SENT && it.body.startsWith(SONG_PREFIX) }
-        ?.body?.removePrefix(SONG_PREFIX)?.substringBefore('\n')?.takeIf(String::isNotBlank)
+        ?.takeIf { it.songTitle() != null }
+
+internal fun MatrixChatMessage.songTitle() = body.removePrefix(SONG_PREFIX).substringBefore('\n').takeIf(String::isNotBlank)
+
+internal fun List<MatrixChatMessage>.sharedSong(card: String, mine: Boolean): String? =
+    songReply(card, mine)?.songTitle()
 
 @Composable
 private fun SongSwap(card: String, partner: String, messages: List<MatrixChatMessage>, active: Boolean,

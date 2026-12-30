@@ -124,6 +124,7 @@
       }
     },
     "challenges": {
+      "experience": "Lucky dip discovery, In sync participation and Our trail history. Songs and portrait PNGs use the encrypted Matrix outbox.",
       "frontend_branch": "dev-core-architecture",
       "frontend_start": "f0969a00c2329fd34187ef802390ef4a5ab4f01e",
       "backend_branch": "dev-core-architecture",

@@ -4,6 +4,9 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,11 +60,13 @@ import srisu.composeapp.generated.resources.*
             if (couple == null) connect()
             else nav.open(ChatNav.CoupleConversation(origin="publicMoment", momentId=id, momentCoupleId=owner))
         },
+        onAppreciate = { owner, id -> nav.open(MomentViewerDestination(id, owner, appreciate=true)) },
         startOnOurs = couple != null,
         onBack = nav::back,
         onPreferences = { nav.open(ProfileNav.EditProfileDetails) },
         onMoment = { nav.open(MomentViewerDestination(coupleId = it)) },
         onProfile = { nav.open(CoupleProfileDestination(it)) },
+        onDiscover = { id, moment -> nav.open(MomentViewerDestination(moment, id, discover = true)) },
         onOpenMoment = { id, moment -> nav.open(MomentViewerDestination(momentId = moment, coupleId = id)) },
         onChat = { nav.openMomentsChat(couple != null) },
         onCreate = create,
@@ -69,12 +74,18 @@ import srisu.composeapp.generated.resources.*
         unseen = connected?.members.orEmpty().any { it.unseenCount > 0 },
         onTab = nav::selectBottomDestination,
         youTwo = {
-            Column(Modifier.fillMaxSize().padding(horizontal=12.dp),
+            Column(Modifier.fillMaxSize().padding(horizontal=16.dp).padding(top=10.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 when {
                     couple == null -> {
-                        Text("Connect with your partner to share Moments just between you two.")
-                        Button(onClick = connect) { Text("Find partner") }
+                        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
+                            verticalArrangement=Arrangement.spacedBy(12.dp,Alignment.CenterVertically),horizontalAlignment=Alignment.CenterHorizontally) {
+                            Image(painterResource(Res.drawable.between_stamp),null,Modifier.size(84.dp))
+                            Text("Make room for two",style=ExploreTokens.subhead)
+                            Text("Connect with your partner to exchange private Moments. You can still browse Discover.",
+                                textAlign=androidx.compose.ui.text.style.TextAlign.Center,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                            Button(onClick = connect) { Text("Find partner") }
+                        }
                     }
                     else -> YouTwoPane(state, couple, active, home::refresh) { current, user ->
                         TogetherMoments(current, user, home, create,
@@ -104,9 +115,11 @@ internal fun YouTwoPane(
         current != null && user != null -> content(current, user.id)
         // A newly composed or returning tab can draw before ON_RESUME starts its request.
         !active || state.loading || (!state.fresh && state.error == null) ->
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(Modifier.size(28.dp).semantics { contentDescription = "Loading Moments" },
-                    strokeWidth = 3.dp)
+            Column(Modifier.fillMaxSize().padding(bottom=56.dp).semantics {contentDescription="Loading Moments"},
+                verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                repeat(2) {
+                    Box(Modifier.fillMaxWidth().weight(1f).background(MaterialTheme.colorScheme.surfaceContainer,ExploreTokens.coverShape))
+                }
             }
         else -> MomentError(state.error ?: "Refresh to see your Moments.", retry)
     }
@@ -176,20 +189,29 @@ internal fun YouTwoPane(
                 Box(Modifier.weight(1f).heightIn(min=48.dp)
                     .selectable(current, role=Role.Tab) { onSelect(id) }, contentAlignment=Alignment.Center) {
                     Row(Modifier.padding(vertical=10.dp), verticalAlignment=Alignment.CenterVertically) {
+                        if (LocalDensity.current.fontScale <= 1.25f) {
+                            val icon = when(id) {
+                                "ours" -> if(current) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder
+                                "global" -> Icons.Outlined.Explore
+                                else -> if(current) Icons.Outlined.Star else Icons.Outlined.StarBorder
+                            }
+                            Icon(icon,null,Modifier.size(17.dp),tint=if(current) colors.onSurface else colors.onSurfaceVariant)
+                            Spacer(Modifier.width(5.dp))
+                        }
                         Text(label, style=ExploreTokens.topicStyle, fontWeight=if(current) FontWeight.Bold else FontWeight.Medium,
                             color=if(current) colors.onSurface else colors.onSurfaceVariant)
                         if (id == "ours" && unseen) Box(Modifier.padding(start=4.dp).size(6.dp)
                             .background(HomeSpace.orange,CircleShape).semantics {contentDescription="New Moments"})
                     }
-                    if (current) Box(Modifier.align(Alignment.BottomCenter).width(32.dp).height(3.dp)
-                        .background(colors.onSurface, MaterialTheme.shapes.pill))
+                    if (current) Box(Modifier.align(Alignment.BottomCenter).width(60.dp).height(3.dp)
+                        .background(ExploreTokens.flame, MaterialTheme.shapes.pill))
                 }
             }
         }
     }
     Column(Modifier.padding(horizontal=10.dp)) {
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-            if (short && selected != "ours") tabs(Modifier.weight(1f))
+            if (short) tabs(Modifier.weight(1f))
             else Text("Moments", Modifier.weight(1f).padding(start=10.dp).semantics {heading()},
                 style=MaterialTheme.typography.headlineSmall, fontWeight=FontWeight.Bold)
             IconButton(onClick=onCreate) {
@@ -197,7 +219,7 @@ internal fun YouTwoPane(
             }
             MomentsChatButton(unreadCount, onChat)
         }
-        if (!short && selected != "ours") tabs(Modifier.fillMaxWidth())
-        if (selected != "ours") HorizontalDivider(color=colors.outlineVariant.copy(alpha=.5f))
+        if (!short) tabs(Modifier.fillMaxWidth())
+        HorizontalDivider(color=colors.outlineVariant.copy(alpha=.5f))
     }
 }

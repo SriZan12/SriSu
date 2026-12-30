@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asSkiaBitmap
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
@@ -21,6 +22,82 @@ import kotlin.test.Test
 /** iOS simulator Compose runtime, synthetic data; does not exercise native picker/camera. */
 @OptIn(ExperimentalTestApi::class)
 class MomentIosRenderTest {
+    @Test fun discoverMovesBetweenCouplesAndWithinThePhotoStrip()=runSkikoComposeUiTest(size=Size(780f,1688f),density=Density(2f)) {
+        mainClock.autoAdvance=false
+        setContent { SriSuTheme { com.srisu.srisu.features.moments.DiscoverSwipeFixture() } }
+        mainClock.advanceTimeBy(300)
+        onNodeWithTag("selected-2").assertIsDisplayed()
+        onNodeWithTag("afterlight-pager").performTouchInput {
+            down(center)
+            moveBy(androidx.compose.ui.geometry.Offset(0f, -height * .12f), 120)
+            moveBy(androidx.compose.ui.geometry.Offset.Zero, 200)
+            up()
+        }
+        mainClock.advanceTimeBy(800)
+        onNodeWithTag("selected-2").assertIsDisplayed()
+        onNodeWithTag("afterlight-pager").performTouchInput { swipeLeft() }
+        mainClock.advanceTimeBy(800)
+        onNodeWithTag("afterlight-thumb-1").assertIsSelected()
+        onNodeWithTag("afterlight-pager").performTouchInput { swipeUp() }
+        mainClock.advanceTimeBy(800)
+        onNodeWithTag("selected-3").assertIsDisplayed()
+        onNodeWithText(com.srisu.srisu.features.moments.PublicMomentUiFixture.caption).assertIsDisplayed()
+        onNodeWithTag("afterlight-pager").performTouchInput { swipeUp() }
+        mainClock.advanceTimeBy(800)
+        onNodeWithTag("selected-3").assertIsDisplayed()
+        onNodeWithText(com.srisu.srisu.features.moments.PublicMomentUiFixture.caption).performTouchInput {
+            swipe(center, center + androidx.compose.ui.geometry.Offset(0f, height * 4f), 150)
+        }
+        mainClock.advanceTimeBy(800)
+        onNodeWithTag("selected-2").assertIsDisplayed()
+    }
+
+    @Test fun discoverNeverDropsPreviewWhenTheFullPhotoArrives() =
+        runSkikoComposeUiTest(size=Size(780f,1688f),density=Density(2f)) {
+            mainClock.autoAdvance = false
+            val full = androidx.compose.runtime.mutableStateOf(false)
+            val shown = mutableSetOf<Long>()
+            setContent { SriSuTheme { DiscoverHandoffFixture(full.value) { shown += it } } }
+            waitUntil(timeoutMillis=8_000) {
+                mainClock.advanceTimeByFrame()
+                11L in shown
+            }
+            // Wait for the neighbouring preview's asynchronous decode before dragging.
+            val ready = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Photo ready")
+            waitUntil(timeoutMillis=8_000) {
+                mainClock.advanceTimeByFrame()
+                onAllNodes(ready,useUnmergedTree=true).fetchSemanticsNodes().size >= 3
+            }
+            onNodeWithTag("afterlight-pager").performTouchInput { swipeUp() }
+            mainClock.advanceTimeBy(500)
+            onNodeWithText("Photo 2").assertIsDisplayed()
+            kotlin.test.assertEquals(setOf(11L), shown)
+            fun checkFrame(label: String) {
+                val frame = onNodeWithTag("discover-pager").captureToImage()
+                val pixels = frame.toPixelMap()
+                var light = 0f
+                for (x in 100..660 step 40) {
+                    val pixel = pixels[x, 780]
+                    light += pixel.red + pixel.green + pixel.blue
+                }
+                kotlin.test.assertTrue(light > 6f, "Blank media during $label (sum $light)")
+            }
+            checkFrame("slow network")
+            mainClock.advanceTimeBy(1_500)
+            checkFrame("waiting for original")
+            full.value = true
+            repeat(12) {
+                mainClock.advanceTimeByFrame()
+                checkFrame("decode $it")
+            }
+            waitUntil(timeoutMillis=8_000) {
+                mainClock.advanceTimeByFrame()
+                12L in shown
+            }
+            checkFrame("final")
+            kotlin.test.assertEquals(setOf(11L,12L),shown)
+        }
+
     private fun render(name:String,dark:Boolean=false,fontScale:Float=1f,small:Boolean=false,landscape:Boolean=false,short:Boolean=false,keyboardViewport:Boolean=false) {
         val width=if(landscape || keyboardViewport) 640 else if(small || short) 320 else 390;val height=if(keyboardViewport) 240 else if(landscape) 320 else if(short) 480 else if(small) 640 else 844
         runSkikoComposeUiTest(size=Size(width*2f,height*2f),density=Density(2f,fontScale)) {
