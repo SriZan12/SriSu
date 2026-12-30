@@ -28,7 +28,7 @@ data class MomentViewerState(val moment: Moment? = null, val photo: Int = 0, val
     val noteReplyId: Long? = null, val noteReplyDraft: String = "",
     val playback: MomentPlayback? = null, val videoReady: Boolean = false,
     val captionDraft: String? = null, val hasPrevious: Boolean = false, val hasNext: Boolean = false,
-    val frames: List<MomentFrame> = emptyList())
+    val frames: List<MomentFrame> = emptyList(), val preview: ByteArray? = null)
 
 @OptIn(kotlin.time.ExperimentalTime::class)
 class MomentViewerViewModel(private val source: MomentSource, private val sessions: SessionCoordinator) : ViewModel() {
@@ -74,6 +74,10 @@ class MomentViewerViewModel(private val source: MomentSource, private val sessio
     private var notesEpoch=0
     private var notePage=1
     private var active=false
+    // Only a settled Discover page may request original media, play or post a receipt.
+    private val focused = MutableStateFlow(true)
+    internal fun focusDiscover(selected: Boolean) { focused.value = selected }
+
     private var started=false
     private val viewed=mutableSetOf<Long>()
     private var viewRequest: Long?=null
@@ -85,11 +89,27 @@ class MomentViewerViewModel(private val source: MomentSource, private val sessio
         started=true; currentId=momentId; couple=coupleId; creator=creatorId
         if(active) refresh()
     }
+    /** Swiping to another Discover tile changes the authorization and sequence
+     * boundary. A resume on the same tile keeps its horizontal position. */
+    internal fun openDiscover(momentId: Long, coupleId: Long) {
+        if (sessions.stamp() != stamp || (started && couple == coupleId)) return
+        started = true
+        expiry?.cancel()
+        sequence = emptyList()
+        sequenceStarted = false
+        cursor = null
+        known.clear()
+        pendingPhoto = 0
+        creator = null
+        couple = coupleId
+        selectMoment(momentId)
+    }
+
     fun active(value: Boolean) {
         if(active==value) return
         active=value
         if(value && started) refresh()
-        else if(!value) { known.clear();sequence=emptyList();sequenceStarted=false;cursor=null;generation++; work?.cancel();sequenceWork?.cancel();publicAccess?.cancel();closeNotes(); mutable.update { it.copy(frames=emptyList(),bytes=null,playback=null,videoReady=false,fresh=false,imageLoading=false,busy=false) } }
+        else if(!value) { known.clear();sequence=emptyList();sequenceStarted=false;cursor=null;generation++; work?.cancel();sequenceWork?.cancel();publicAccess?.cancel();closeNotes(); mutable.update { it.copy(frames=emptyList(),bytes=null,preview=null,playback=null,videoReady=false,fresh=false,imageLoading=false,busy=false) } }
     }
     private fun current(own: Int): Boolean = generation==own && sessions.stamp()==stamp && active
     fun refresh() {
@@ -97,7 +117,7 @@ class MomentViewerViewModel(private val source: MomentSource, private val sessio
         work?.cancel();sequenceWork?.cancel();publicAccess?.cancel(); val own=++generation
         closeNotes()
         work=viewModelScope.launch {
-            mutable.update { it.copy(loading=true,busy=false,error=null,unavailable=null,fresh=false,bytes=null,playback=null,videoReady=false) }
+            mutable.update { it.copy(loading=true,busy=false,error=null,unavailable=null,fresh=false,bytes=null,preview=null,playback=null,videoReady=false) }
             if(currentId==null && couple!=null) {
                 val pageStart=TimeSource.Monotonic.markNow()
                 val result=source.sequence(couple!!,creator,null)
@@ -201,7 +221,18 @@ class MomentViewerViewModel(private val source: MomentSource, private val sessio
     }
     private suspend fun loadImage(moment: Moment, index: Int, own: Int) {
         val photo=moment.photos.getOrNull(index)
-        if(photo==null) { mutable.update { it.copy(imageLoading=false) }; return }
+        if(photo==null) {
+            mutable.update { it.copy(imageLoading=false) }
+            focused.first { it }
+            return
+        }
+        if (!focused.value) {
+            val preview = photo.previewUrl?.let { source.image(it) }
+            if (!current(own)) return
+            mutable.update { it.copy(preview = preview) }
+            focused.first { it }
+            if (!current(own)) return
+        }
         coroutineScope {
             val image=async {source.image(photo.image)}
             val access=async {photo.video?.let {source.playback(it.id)}}
@@ -209,12 +240,13 @@ class MomentViewerViewModel(private val source: MomentSource, private val sessio
             if(!current(own)) return@coroutineScope
             val playback=(result as? NetworkAPIResult.Success)?.response
             mutable.update { it.copy(bytes=bytes,playback=playback,videoReady=false,imageLoading=false,
+                preview=it.preview.takeIf { bytes != null || playback != null },
                 error=if(photo.video!=null && playback==null) (result as? NetworkAPIResult.Error)?.failure?.message ?: "Video unavailable. Retry to reload."
                 else if(bytes==null && photo.video==null) "Photo unavailable. Retry to check access and reload." else null) }
         }
     }
     private fun expired() {
-        generation++; work?.cancel();sequenceWork?.cancel();publicAccess?.cancel();closeNotes(); mutable.update { it.copy(bytes=null,playback=null,videoReady=false,moment=null,loading=false,imageLoading=false,fresh=false,unavailable="expired",busy=false) }
+        generation++; work?.cancel();sequenceWork?.cancel();publicAccess?.cancel();closeNotes(); mutable.update { it.copy(bytes=null,preview=null,playback=null,videoReady=false,moment=null,loading=false,imageLoading=false,fresh=false,unavailable="expired",busy=false) }
         source.changed()
     }
     private fun failure(error: NetworkAPIResult.Error<*>?) {
@@ -223,7 +255,7 @@ class MomentViewerViewModel(private val source: MomentSource, private val sessio
         // including a photo started before an appreciation received a denial.
         generation++;work?.cancel();sequenceWork?.cancel();publicAccess?.cancel();expiry?.cancel()
         closeNotes()
-        mutable.update { it.copy(loading=false,busy=false,imageLoading=false,bytes=null,playback=null,videoReady=false,moment=null,fresh=false,
+        mutable.update { it.copy(loading=false,busy=false,imageLoading=false,bytes=null,preview=null,playback=null,videoReady=false,moment=null,fresh=false,
             unavailable=when(status) { 410->"expired";401,403,404->"unavailable";else->null },
             error=if(status in listOf(401,403,404,410)) null else error?.failure?.message ?: "This Moment could not be loaded.") }
     }
@@ -242,7 +274,7 @@ class MomentViewerViewModel(private val source: MomentSource, private val sessio
         val index=state.value.photo+direction
         if(index in moment.photos.indices) {
             work?.cancel();sequenceWork?.cancel(); val own=++generation
-            mutable.update { it.copy(photo=index,bytes=null,playback=null,videoReady=false,imageLoading=true,error=null,
+            mutable.update { it.copy(photo=index,bytes=null,preview=null,playback=null,videoReady=false,imageLoading=true,error=null,
                 hasPrevious=index>0 || sequence.indexOf(moment.id)>0,
                 hasNext=index<moment.photos.lastIndex || sequence.indexOf(moment.id) in 0 until sequence.lastIndex || (moment.id in sequence && cursor!=null)) }
             work=viewModelScope.launch { loadImage(moment,index,own);if(current(own)) loadSelectedSequence(moment.id,own) }; return
@@ -280,12 +312,13 @@ class MomentViewerViewModel(private val source: MomentSource, private val sessio
     }
     /** Called only after pixels (or a legacy text-only Moment) are actually presented. */
     fun videoPresented(photoId:Long) {
+        if (!focused.value) return
         if(state.value.moment?.photos?.getOrNull(state.value.photo)?.let {it.id==photoId && it.video!=null}!=true) return
         mutable.update {it.copy(videoReady=true)};presented()
     }
     fun presented() {
         val moment=state.value.moment ?: return
-        if(!active || !state.value.fresh || state.value.imageLoading || (moment.photos.getOrNull(state.value.photo)?.video?.let {!state.value.videoReady} ?: (moment.photos.isNotEmpty() && state.value.bytes==null)) ||
+        if(!focused.value || !active || !state.value.fresh || state.value.imageLoading || (moment.photos.getOrNull(state.value.photo)?.video?.let {!state.value.videoReady} ?: (moment.photos.isNotEmpty() && state.value.bytes==null)) ||
             moment.id in viewed || viewRequest==moment.id) return
         viewRequest=moment.id
         viewModelScope.launch {

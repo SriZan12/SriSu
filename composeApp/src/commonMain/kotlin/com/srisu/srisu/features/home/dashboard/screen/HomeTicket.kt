@@ -149,7 +149,7 @@ internal fun Story(c: HomeCoupleUi, actions: HomeActions) {
     SpaceSection("Our story so far", "Profile", actions.onCoupleProfile) {
         val large = LocalDensity.current.fontScale > 1.3f
         val values = listOf(c.daysTogether, c.questionsDone, c.plansDone)
-        val labels = listOf("Days", "Questions", "Plans")
+        val labels = listOf("Days", "Duets", "Plans")
         val icons = listOf(Res.drawable.between_days, Res.drawable.between_questions, Res.drawable.between_plans)
         val compact = LocalDensity.current.fontScale > 1.1f
         @Composable fun tile(i: Int, modifier: Modifier) {

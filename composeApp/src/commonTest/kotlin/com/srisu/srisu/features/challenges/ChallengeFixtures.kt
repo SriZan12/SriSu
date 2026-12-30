@@ -19,6 +19,10 @@ internal object ChallengeFixtures {
     val c = ChallengeFixtures.session
     val base = ChallengeState(home = ChallengeFixtures.home, account = 1, loading = false, fresh = true)
     val state = when {
+        name.startsWith("song") -> base.copy(session = c.copy(activity = ChallengeFixtures.collections[0].activities[1],
+            roomId = "demo", state = "active", acceptedBy = listOf(1,2), confirmedBy = listOf(2)))
+        name == "portrait" -> base.copy(session = c.copy(activity = ChallengeFixtures.collections[2].activities[0],
+            roomId = "demo", state = "active", acceptedBy = listOf(1,2)))
         name.startsWith("invited") -> base.copy(session = c)
         name.startsWith("active") -> base.copy(session = c.copy(state = "active", acceptedBy = listOf(1,2), confirmedBy = listOf(2)))
         name == "paused" -> base.copy(session = c.copy(state = "paused", acceptedBy = listOf(1,2), pausedBy = listOf(1,2)))
@@ -29,7 +33,8 @@ internal object ChallengeFixtures {
         name == "unpaired" -> base.copy(home = ChallengeFixtures.home.copy(couple=null))
         else -> base
     }
-    ChallengeContent(state, {}, {}, {}, {}, {}, {}, {_,_->}, {}, {}, {}, {}, {}, {})
+    ChallengeContent(state, {}, {}, {}, {}, {}, {}, {_,_->}, {}, {}, {}, {}, {}, {},
+        songs = ChallengeSongs(partner = "Bloom · The Paper Kites"), share = { _, _, _ -> })
 }
 internal open class FakeChallenges : ChallengeSource {
     override val changes = MutableStateFlow(0L)

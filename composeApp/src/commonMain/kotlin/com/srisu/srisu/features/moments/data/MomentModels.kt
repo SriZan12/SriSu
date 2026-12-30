@@ -12,7 +12,9 @@ import kotlinx.serialization.Serializable
     @SerialName("server_time") val serverTime: String)
 @Serializable data class MomentPhoto(val id: Long, val image: String, val order: Int = 0,
     val width: Int? = null, val height: Int? = null, val video: MomentVideoInfo? = null,
-    @SerialName("preview_url") val previewUrl: String? = null)
+    @SerialName("preview_url") val previewUrl: String? = null,
+    @SerialName("feed_url") val feedUrl: String? = null)
+@Serializable data class PublicMomentCouple(@SerialName("display_name") val name: String, val avatars: List<String> = emptyList())
 @Serializable data class Moment(
     val id: Long, val couple: Long, @SerialName("created_by") val createdBy: Long,
     val creator: MomentPerson, val caption: String = "", val visibility: String = "private",
@@ -27,6 +29,7 @@ import kotlinx.serialization.Serializable
     @SerialName("partner_seen_at") val partnerSeenAt: String? = null,
     val reacted: Boolean = false,
     @SerialName("partner_reacted") val partnerReacted: Boolean = false,
+    @SerialName("public_couple") val publicCouple: PublicMomentCouple? = null,
 )
 @Serializable data class MomentPage(val results: List<Moment> = emptyList(), val next: String? = null)
 @Serializable data class StagedPhoto(val id: String, val image: String, val width: Int, val height: Int, val video: MomentVideoInfo? = null)

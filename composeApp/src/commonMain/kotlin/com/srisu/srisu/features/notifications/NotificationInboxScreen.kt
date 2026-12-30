@@ -175,7 +175,7 @@ private data class InboxAppearance(val label:String,val icon:ImageVector,val col
     return when(kind.substringBefore('.')) {
         "plan" -> InboxAppearance("Plans",if(kind=="plan.responded") Icons.Outlined.Check else Icons.Outlined.CalendarMonth,
             if(kind=="plan.responded") c.success else c.planner)
-        "spark" -> InboxAppearance("Questions",Icons.Outlined.AutoAwesome,c.spark)
+        "spark" -> InboxAppearance("Duets",Icons.Outlined.AutoAwesome,c.spark)
         "challenge" -> InboxAppearance("Challenges",Icons.Outlined.Flag,c.reminder)
         "moment" -> InboxAppearance("Moments",if(kind in setOf("moment.hearted","moment.appreciated")) Icons.Outlined.FavoriteBorder else Icons.Outlined.PhotoCamera,c.moments)
         "status" -> InboxAppearance("Partner status",Icons.Outlined.SentimentSatisfied,c.spark)

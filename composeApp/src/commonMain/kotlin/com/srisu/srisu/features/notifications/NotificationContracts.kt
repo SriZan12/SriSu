@@ -20,7 +20,7 @@ data class NotificationCategory(val key: String, val label: String, val enabledB
 val notificationCategories = listOf(
     NotificationCategory("requests", "Partner requests, nicknames & sharing", true),
     NotificationCategory("plans", "Plan invitations & changes", true),
-    NotificationCategory("questions", "Questions & mutual reveals", true),
+    NotificationCategory("questions", "Duets & mutual reveals", true),
     NotificationCategory("challenges", "Challenge invitations & outcomes", true),
     NotificationCategory("moments", "Partner’s new Moments", true),
     NotificationCategory("moment_replies", "Replies to your appreciations", true),

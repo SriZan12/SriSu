@@ -64,9 +64,11 @@ class PublicMomentRenderTest {
     @Test fun photoNavigationAndProfileCallbacks() {
         val state=mutableStateOf(PublicMomentUiFixture.state());val actions=mutableListOf<String>()
         show(state,{state.value=it},{actions+=it});readyPhoto();capture("photo")
-        compose.onNodeWithContentDescription("Previous Moment").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Previous Moment").assertIsDisplayed().performClick()
         compose.onNodeWithContentDescription("Next Moment").performClick()
-        compose.onNodeWithText("Their page →").performClick()
+        compose.onNodeWithText("Show Sam").assertIsDisplayed().performClick()
+        assertTrue(actions.contains("share:srisu://public-moments/8/couples/3"))
+        compose.onNodeWithContentDescription("Their page").performClick()
         assertTrue(actions.containsAll(listOf("move:-1","move:1","profile:3")))
         compose.runOnIdle {state.value=state.value.copy(hasPrevious=false,hasNext=false)}
         compose.onNodeWithContentDescription("Previous Moment").assertDoesNotExist()
@@ -77,7 +79,7 @@ class PublicMomentRenderTest {
         show(state,{state.value=it},{actions+=it})
         compose.onNodeWithText(PublicMomentUiFixture.caption).assertIsDisplayed()
         compose.onNodeWithContentDescription("Public Moment photo").assertDoesNotExist();capture("text")
-        compose.onNodeWithText("Send appreciation").performScrollTo().performClick()
+        compose.onNodeWithText("Appreciate").assertIsDisplayed().performClick()
         compose.onNode(hasSetTextAction()).assertIsDisplayed().performTextInput("This made us smile.")
         compose.onAllNodes(hasText("Send appreciation") and hasClickAction()).onLast().performScrollTo().performClick()
         assertEquals("This made us smile.",state.value.note);assertEquals(1,actions.count {it=="send"})
@@ -85,34 +87,34 @@ class PublicMomentRenderTest {
         compose.onNodeWithText("Sending…").assertIsNotEnabled();capture("appreciation-sending")
         compose.runOnIdle {state.value=state.value.copy(busy=false,note="",noteSent=true)}
         compose.onNode(hasSetTextAction()).assertDoesNotExist()
-        compose.onNodeWithText("Your appreciation was sent").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Your appreciation was sent").assertIsDisplayed()
     }
     @Test fun revocationClosesNoteSheetAndRemovesPrivatePixelsAndActions() {
         val state=mutableStateOf(PublicMomentUiFixture.state());show(state,{state.value=it});readyPhoto()
-        compose.onNodeWithText("Send appreciation").performScrollTo().performClick()
+        compose.onNodeWithText("Appreciate").assertIsDisplayed().performClick()
         compose.onNode(hasSetTextAction()).performTextInput("A draft note")
         compose.runOnIdle {state.value=state.value.copy(fresh=false,unavailable="unavailable",note="",bytes=null)}
         compose.onNode(hasSetTextAction()).assertDoesNotExist()
         compose.onNodeWithText(PublicMomentUiFixture.caption).assertDoesNotExist()
         compose.onNodeWithText("Maya").assertDoesNotExist()
         compose.onNodeWithContentDescription("Public Moment photo").assertDoesNotExist()
-        compose.onNodeWithText("Their page →").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Their page").assertDoesNotExist()
         compose.onNodeWithText("This Moment is no longer available").assertIsDisplayed();capture("unavailable")
     }
     @Test fun smallDarkLargeTextKeepsActionsReachable() {
         val state=mutableStateOf(PublicMomentUiFixture.state())
         show(state,{state.value=it},dark=true,fontScale=1.8f,qualifiers="w320dp-h640dp-xhdpi")
         readyPhoto();capture("small-dark-large-text")
-        compose.onNodeWithText("Send appreciation").performScrollTo().assertIsDisplayed().performClick()
+        compose.onNodeWithText("Appreciate").performScrollTo().assertIsDisplayed().performClick()
         compose.onNode(hasSetTextAction()).performScrollTo().assertIsDisplayed();capture("small-dark-note")
     }
     @Test fun smallLargeTextKeepsBothAppreciationActionsVisible() {
         val state=mutableStateOf(PublicMomentUiFixture.state(textOnly=true));val actions=mutableListOf<String>()
         show(state,{state.value=it},{actions+=it},dark=true,fontScale=1.8f,qualifiers="w320dp-h640dp-xhdpi")
-        compose.onNodeWithText("Your appreciations").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithContentDescription("Your appreciations").performScrollTo().assertIsDisplayed()
             .assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp).performClick()
         assertTrue(actions.contains("notes:false"));capture("small-dark-both-actions")
-        compose.onNodeWithText("Send appreciation").performScrollTo().assertIsDisplayed().performClick()
+        compose.onNodeWithText("Appreciate").performScrollTo().assertIsDisplayed().performClick()
         compose.onNode(hasSetTextAction()).performScrollTo().assertIsDisplayed()
     }
     @Test fun landscapeAllowsMediaThenNavigationAndAppreciation() {
@@ -120,6 +122,6 @@ class PublicMomentRenderTest {
         show(state,{state.value=it},qualifiers="w640dp-h320dp-land-xhdpi")
         readyPhoto();capture("landscape")
         compose.onNodeWithContentDescription("Next Moment").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Send appreciation").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Appreciate").performScrollTo().assertIsDisplayed()
     }
 }

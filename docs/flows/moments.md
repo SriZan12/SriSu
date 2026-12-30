@@ -1,6 +1,58 @@
 # Home foundation and Moments — implementation record
 
-Current follow-up: [Global, Faves and Discover](#global-faves-and-discover--25-november-2026)
+## Made for two
+
+The approved `moments-for-two.html` demo supersedes the earlier reel and library
+layouts in SriSu Figma `LztysD1YvINX7RwZpnhhTt` (311:8956 and 311:9758).
+Local implementation bases are frontend `6083d410` and backend `9453e8c4`
+on `codex/duets-lovebirds`. The earlier flow records below are historical.
+
+* **You two** pairs the two latest Moments on a draggable split cover. Each
+  side opens its own Afterlight viewer. The reply and heart belong to the
+  partner's Moment. Opening the tab or reacting from the cover does not
+  mark that Moment seen. A missing side offers an appropriate first step.
+  The plus action retains Postcards, per-item framing, video and audience choice.
+* **Faves** shows the last 24 hours of available public Moments. The saved
+  count opens Couples, with private saves and public followers kept separate.
+  Show partner opens an unsent reference in Chat. Appreciate opens the note
+  composer for the selected Moment. Notes are visible to the sender and the
+  publishing couple. A private save never opts the user into public following.
+* **Discover** displays public previews in a staggered gallery, switching to
+  a single column at large text sizes. Explore opens search and filters. Tap
+  media to view a Moment or the identity to open the couple's public page.
+  Public follows and their consent flow live on that page. Afterlight keeps
+  swipe and tap navigation and hides the strip for a single attachment.
+* **Swiping from Discover** opens the exact tile, then moves up to the next
+  couple or down to the previous couple in gallery order. Left and right
+  stay within the current couple's media and Moments. The viewer requests
+  the next page with the original discovery cursor near the end. It never
+  wraps to the first result. Close returns to the original grid position.
+  The selected page and at most one neighbour on either side keep distinct
+  viewer state. Neighbours request authorized detail with `record_view=false`
+  and a small protected preview. The same Afterlight layout stays mounted
+  during the drag and after it settles. A prepared page keeps its preview
+  behind the full photo through decode, or over the video until its first
+  frame. Only the selected page can start playback or record a view. Moving
+  away stops the player, and disposing the page clears its viewer store.
+  Losing access, expiry, backgrounding or changing accounts clears protected
+  pixels. Nothing is written to a shared image cache.
+  If a restored entry has lost the
+  gallery, the original selected Moment still opens independently.
+  Entries from Faves, profiles, Chat and You two keep their own sequences.
+
+Names, cover crops, timestamps, line wrapping and safe areas adapt to the
+account and device. Preview requests use the existing protected media path.
+Optional photo `feed_url` supplies a JPEG up to 1080 px on its longest edge,
+using the published crop or video poster. Compact previews can use
+`preview_url`. Older servers fall back to existing media URLs. Optional
+`public_couple` supplies the approved display name and up to two avatars.
+The viewer falls back to the authorized creator when that identity is absent.
+Withdrawal must also revoke access to previously issued feed URLs.
+Both additions are backward compatible. Neither requires a schema migration.
+
+## Earlier design history
+
+The [Global, Faves and Discover](#global-faves-and-discover--25-november-2026) iteration
 adds consent-aware search, richer public previews and separate public following.
 Its [verification record](../validation/global-faves/README.md) distinguishes the
 current checks from the historical implementation evidence below.

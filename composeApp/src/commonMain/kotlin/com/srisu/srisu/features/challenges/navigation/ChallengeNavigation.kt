@@ -19,7 +19,7 @@ fun NavGraphBuilder.challengeGraph(controller: NavController) {
         if (route.id != null && !route.id.matches(Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")))
             com.srisu.srisu.navigation.NavigationUnavailable(nav::back)
         else ChallengeScreen(route.id, nav::back,
-            { nav.conversation(route.fromChat, ChatNav.CoupleConversation(origin = "challenge")) },
+            { message -> nav.conversation(route.fromChat, ChatNav.CoupleConversation(origin = "challenge", messageId = message)) },
             { nav.open(MomentComposerDestination(it)) })
     }
 }

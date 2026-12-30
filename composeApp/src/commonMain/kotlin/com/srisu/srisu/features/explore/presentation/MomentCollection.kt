@@ -3,14 +3,17 @@ package com.srisu.srisu.features.explore.presentation
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.MoreHoriz
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material.icons.automirrored.outlined.Send
+import com.srisu.srisu.features.moments.presentation.ageLabel
+import com.srisu.srisu.features.moments.presentation.minutesBetween
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextOverflow
@@ -41,15 +44,20 @@ internal fun journalEntries(rows: List<ExploreCard>) = rows.flatMap { card ->
 
 @Composable internal fun PrivateStar(card: ExploreCard, status: FaveStatus?, dark: Boolean,
     enabled: Boolean, save: (Boolean) -> Unit) {
-    val saved = status?.confirmed ?: card.isFaved
+    FaveStar(card.couple.id,card.isFaved,status,dark,enabled,save)
+}
+
+@Composable internal fun FaveStar(id:Long, fallback:Boolean, status:FaveStatus?, dark:Boolean,
+    enabled:Boolean, save:(Boolean)->Unit) {
+    val saved = status?.confirmed ?: fallback
     val colors=MaterialTheme.colorScheme
     IconButton(onClick={save(!saved)},enabled=enabled && status?.pending!=true,
-        modifier=Modifier.testTag("private-fave-${card.couple.id}").semantics {
+        modifier=Modifier.testTag("private-fave-$id").semantics {
             contentDescription=if(saved) "Remove couple from your private Faves" else "Save couple to your private Faves"
             if(status?.pending==true) stateDescription="Saving"
         }) {
         val ink=if(dark) colors.onMedia else colors.onSurface
-        Box(Modifier.size(42.dp).background(ink.copy(alpha=if(dark) .15f else .06f),CircleShape),
+        Box(Modifier.size(36.dp).background(if(dark) colors.mediaBackground.copy(.44f) else colors.transparent,CircleShape),
             contentAlignment=Alignment.Center) {
             if(status?.pending==true) CircularProgressIndicator(Modifier.size(18.dp),color=ink,strokeWidth=2.dp)
             else Icon(painterResource(if(saved) Res.drawable.discover_faved else Res.drawable.discover_fave),
@@ -63,22 +71,18 @@ internal fun previewDescription(card: ExploreCard, index: Int, moment: MomentPre
         moment.caption.takeIf { it.isNotBlank() }?.let { ": ${it.take(120)}" }.orEmpty()
 
 @Composable internal fun JournalMoment(
-    entry: JournalEntry, enabled: Boolean, status: FaveStatus?, load: suspend (String) -> ByteArray?,
-    open: ()->Unit, openAll: ()->Unit, profile: ()->Unit, save: (Boolean)->Unit, retry: ()->Unit, more: ()->Unit,
+    entry: JournalEntry, enabled: Boolean, serverTime:String?, partner:String?, load: suspend (String) -> ByteArray?,
+    open: ()->Unit, openAll: ()->Unit, profile: ()->Unit, share: ()->Unit, appreciate: ()->Unit, more: ()->Unit,
 ) {
     val (card, moment, index) = entry
     val colors = MaterialTheme.colorScheme
-    val clock = momentTime(moment.createdAt)
-    val large = LocalDensity.current.fontScale>1.3f
+    val age = moment.createdAt?.let { minutesBetween(it,serverTime.orEmpty()) }?.let { ageLabel(it) }
+        ?: momentTime(moment.createdAt)
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-        if (!large) Column(Modifier.width(54.dp).fillMaxHeight().padding(top=5.dp)) {
-            if (clock!=null) {
-                Text(clock.substringBefore(' '),style=MaterialTheme.typography.labelLarge)
-                Text(clock.substringAfter(' '),style=MaterialTheme.typography.bodySmall,color=colors.onSurfaceVariant)
-            }
-            Box(Modifier.padding(start=12.dp,top=10.dp).size(7.dp).background(
+        Column(Modifier.width(18.dp).fillMaxHeight().padding(top=20.dp)) {
+            Box(Modifier.padding(start=0.dp).size(7.dp).background(
                 if(card.hasUnopened) HomeSpace.orange else colors.outline,CircleShape))
-            Canvas(Modifier.padding(start=15.dp,top=4.dp).width(1.dp).weight(1f)) {
+            Canvas(Modifier.padding(start=3.dp,top=4.dp).width(1.dp).weight(1f)) {
                 drawLine(colors.outlineVariant,androidx.compose.ui.geometry.Offset.Zero,
                     androidx.compose.ui.geometry.Offset(0f,size.height),strokeWidth=1.dp.toPx(),
                     pathEffect=androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(),4.dp.toPx())))
@@ -88,17 +92,17 @@ internal fun previewDescription(card: ExploreCard, index: Int, moment: MomentPre
             Row(Modifier.fillMaxWidth().padding(bottom=6.dp),verticalAlignment=Alignment.CenterVertically) {
                 Row(Modifier.weight(1f).heightIn(min=48.dp).clickable(enabled,role=Role.Button,
                     onClickLabel="Open couple profile",onClick=profile),verticalAlignment=Alignment.CenterVertically) {
-                    CoupleAvatars(card.couple,load,Modifier.size(42.dp,26.dp))
+                    CoupleAvatars(card.couple,load,Modifier.size(54.dp,32.dp))
                     Column(Modifier.padding(start=7.dp)) {
-                        Text(card.couple.label,style=MaterialTheme.typography.titleSmall,maxLines=3,overflow=TextOverflow.Ellipsis)
-                        Text(listOfNotNull("Public",clock.takeIf { large }, "New".takeIf { card.hasUnopened })
+                        Text(card.couple.label,style=MaterialTheme.typography.titleSmall,fontWeight=FontWeight.Bold,maxLines=3,overflow=TextOverflow.Ellipsis)
+                        Text(listOfNotNull(age,"Public")
                             .joinToString(" · "),style=MaterialTheme.typography.bodySmall,color=colors.onSurfaceVariant)
                     }
                 }
                 IconButton(onClick=more,enabled=enabled) { Icon(Icons.Outlined.MoreHoriz,"More couple actions") }
             }
             Box {
-                ExplorePreview(moment,load,Modifier.fillMaxWidth().aspectRatio(1.4f).clip(MaterialTheme.shapes.field)
+                ExplorePreview(moment,load,Modifier.fillMaxWidth().aspectRatio(1.68f).clip(ExploreTokens.roundPhoto)
                     .testTag("moment-${card.couple.id}-${moment.id}")
                     .semantics {contentDescription=previewDescription(card,index,moment)}
                     .clickable(enabled,role=Role.Button,onClickLabel="Open Moment",onClick=open),null)
@@ -113,16 +117,19 @@ internal fun previewDescription(card: ExploreCard, index: Int, moment: MomentPre
                 }
             }
             if (moment.caption.isNotBlank() && (moment.photos.isNotEmpty() || moment.posterUrl!=null)) {
-                Text(moment.caption,Modifier.padding(top=9.dp),style=MaterialTheme.typography.bodyLarge,
+                Text(moment.caption,Modifier.padding(top=9.dp),style=MaterialTheme.typography.bodyMedium,
                     maxLines=4,overflow=TextOverflow.Ellipsis)
             }
-            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                TextButton(onClick=if(status?.error!=null) retry else profile,enabled=enabled,
-                    modifier=Modifier.weight(1f,false),contentPadding=PaddingValues(horizontal=0.dp)) {
-                    Text(if(status?.error!=null) "Retry save" else "View couple →",color=HomeSpace.orange)
+            FlowRow(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
+                TextButton(share,enabled=enabled,modifier=Modifier.widthIn(max=175.dp),contentPadding=PaddingValues(0.dp)) {
+                    Icon(Icons.AutoMirrored.Outlined.Send,null,Modifier.size(18.dp),tint=ExploreTokens.accent(colors))
+                    Text(if (partner==null) "Connect to share" else "Show $partner",Modifier.padding(start=6.dp),color=ExploreTokens.accent(colors),
+                        maxLines=2,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.labelLarge)
                 }
-                Spacer(Modifier.weight(.1f))
-                PrivateStar(card,status,false,enabled,save)
+                TextButton(appreciate,enabled=enabled,contentPadding=PaddingValues(0.dp)) {
+                    Icon(Icons.Outlined.MailOutline,null,Modifier.size(18.dp),tint=colors.onSurface)
+                    Text("Appreciate",Modifier.padding(start=6.dp),color=colors.onSurface,style=MaterialTheme.typography.labelLarge)
+                }
             }
         }
     }

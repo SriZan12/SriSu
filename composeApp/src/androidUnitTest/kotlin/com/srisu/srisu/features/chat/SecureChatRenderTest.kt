@@ -246,7 +246,7 @@ class SecureChatRenderTest {
     }
 
     @Test fun quickSharePure() = render("quick-share-pure", ChatFixtures.pure(), qualifiers = "w393dp-h780dp-xhdpi", openShare = true) {
-        listOf("Photos", "Camera", "Video", "Voice", "Spark", "Challenge", "Plan").forEach { compose.onNodeWithText(it).assertIsDisplayed() }
+        listOf("Photos", "Camera", "Video", "Voice", "Duet", "Challenge", "Plan").forEach { compose.onNodeWithText(it).assertIsDisplayed() }
         compose.onNodeWithText("Ask").assertDoesNotExist()
         compose.onNodeWithText("Poll").assertDoesNotExist()
     }
@@ -313,7 +313,7 @@ class SecureChatRenderTest {
     @Test fun pureSparkKeepsExistingNavigation() {
         val opened = mutableListOf<String?>()
         render("pure-spark-action", ChatFixtures.pure(), onOpenSpark = { opened += it }) {
-            compose.onNodeWithText("Open Spark").performClick()
+            compose.onNodeWithText("Open Duet").performClick()
             kotlin.test.assertEquals<String?>("11111111-1111-4111-8111-111111111111", opened.single())
         }
     }

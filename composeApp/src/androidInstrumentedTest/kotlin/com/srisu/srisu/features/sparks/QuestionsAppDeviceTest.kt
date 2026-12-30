@@ -23,7 +23,7 @@ class QuestionsAppDeviceTest {
     private fun waitFor(matcher: SemanticsMatcher) {
         compose.waitUntil(30_000) {compose.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty()}
     }
-    private val currentQuestion = hasText("Go first") or hasText("Answer to reveal")
+    private val currentQuestion = hasText("Go first") or hasText("Answer to reveal") or hasText("Make your pick")
     private fun back() { instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK); compose.waitForIdle() }
     private fun keyboardShown() = android.os.ParcelFileDescriptor.AutoCloseInputStream(
         instrumentation.uiAutomation.executeShellCommand("dumpsys input_method")
@@ -46,7 +46,7 @@ class QuestionsAppDeviceTest {
             ActivityScenario.launch(MainActivity::class.java).use {
                 waitFor(hasText("You & Aatithi"))
                 if (compose.onAllNodesWithText("Stay in touch").fetchSemanticsNodes().isNotEmpty()) compose.onNodeWithText("Not now").performClick()
-                compose.onNode(hasText("Questions") and isSelectable()).performClick()
+                compose.onNode(hasText("Duets") and isSelectable()).performClick()
                 waitFor(currentQuestion)
                 compose.onNode(currentQuestion).performScrollTo().performClick()
                 waitFor(hasTestTag("question-answer"))
@@ -63,12 +63,12 @@ class QuestionsAppDeviceTest {
                 waitFor(hasTestTag("question-answer") and hasText(draft,substring=true))
                 compose.onNodeWithTag("question-primary").assertIsDisplayed()
                 compose.onNodeWithContentDescription("Go back").performClick()
-                waitFor(hasContentDescription("Search questions"));compose.onNodeWithContentDescription("Search questions").performClick()
+                waitFor(hasContentDescription("Find a prompt"));compose.onNodeWithContentDescription("Find a prompt").performClick()
                 waitFor(hasTestTag("question-search"));compose.onNodeWithTag("question-search").performTextInput("no matching question")
                 compose.onNodeWithText("No questions found").assertExists()
                 back();compose.onNodeWithContentDescription("Go back").performClick()
-                waitFor(hasContentDescription("Recently answered questions"));compose.onNodeWithContentDescription("Recently answered questions").performClick()
-                waitFor(hasText("Recent answers, together"))
+                waitFor(hasContentDescription("Our letters"));compose.onNodeWithContentDescription("Our letters").performClick()
+                waitFor(hasText("Recently opened together"))
                 compose.onNodeWithContentDescription("Go back").performClick()
                 waitFor(currentQuestion)
             }

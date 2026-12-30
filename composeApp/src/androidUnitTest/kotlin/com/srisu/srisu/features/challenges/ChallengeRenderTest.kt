@@ -51,6 +51,11 @@ class ChallengeRenderTest {
         compose.mainClock.advanceTimeBy(500)
         compose.waitForIdle()
         compose.mainClock.advanceTimeBy(500);compose.waitForIdle()
+        if (name == "drawing") {
+            compose.onNodeWithText("Draw an idea").performClick()
+            compose.mainClock.advanceTimeBy(256)
+            compose.waitForIdle()
+        }
         val file=File("build/reports/challenges/android-$name.png").apply {parentFile?.mkdirs()}
         compose.runOnIdle {
             val view=org.robolectric.shadows.ShadowDialog.getLatestDialog()?.takeIf {it.isShowing}?.window?.decorView ?: compose.activity.window.decorView
@@ -58,6 +63,34 @@ class ChallengeRenderTest {
             view.draw(android.graphics.Canvas(bitmap));file.outputStream().use {bitmap.compress(Bitmap.CompressFormat.PNG,100,it)};bitmap.recycle()
         }
     }
+    @Test fun song()=render("song")
+    @Test fun songDark()=render("song-dark",dark=true,small=true)
+    @Test fun portrait()=render("portrait")
+    @Test fun unpaired()=render("unpaired")
+    @Test fun drawWaitsForTheCapsulesAndIgnoresRepeatedTaps() {
+        var draws = 0
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            CompositionLocalProvider(androidx.compose.ui.platform.LocalInspectionMode provides true) { org.jetbrains.compose.resources.PreviewContextConfigurationEffect() }
+            SriSuTheme {
+                LuckyDip(ChallengeState(home = ChallengeFixtures.home, account = 1, loading = false, fresh = true),
+                    { _, _ -> }, { draws++ }, {})
+            }
+        }
+        compose.mainClock.advanceTimeBy(500)
+        val button = compose.onNodeWithText("Draw an idea")
+        button.performClick()
+        compose.mainClock.advanceTimeBy(200)
+        button.performClick()
+        compose.mainClock.advanceTimeBy(320)
+        compose.runOnIdle { org.junit.Assert.assertEquals(0, draws) }
+        compose.mainClock.advanceTimeBy(350)
+        compose.runOnIdle { org.junit.Assert.assertEquals(1, draws) }
+        compose.onNodeWithContentDescription("Turn the dial").performClick()
+        compose.mainClock.advanceTimeBy(680)
+        compose.runOnIdle { org.junit.Assert.assertEquals(2, draws) }
+    }
+    @Test fun midDraw()=render("drawing")
     @Test fun catalogue()=render("catalogue")
     @Test fun invitation()=render("invited")
     @Test fun detail()=render("detail")
@@ -99,13 +132,14 @@ class ChallengeRenderTest {
                     {}, {_,_->}, {}, {}, {}, {}, {}, {})
             }
         }
+        compose.onNodeWithText("Browse all 16", substring = true).performScrollTo().performClick()
         val title = ChallengeFixtures.collections.first().activities.last().title
         compose.onNode(hasScrollAction()).performScrollToNode(hasText(title,substring=true))
         compose.onNodeWithText(title).performClick()
-        compose.onNodeWithText("All activities").assertIsDisplayed()
+        compose.onNodeWithText("Challenge idea").assertIsDisplayed()
         compose.onNodeWithText(title).assertIsDisplayed()
         compose.onNodeWithContentDescription("Go back").performClick()
-        compose.onNodeWithText("All activities").assertDoesNotExist()
+        compose.onNodeWithText("Challenge idea").assertDoesNotExist()
         compose.onNodeWithText(title).assertIsDisplayed()
     }
     @Test fun completedChallengeOpensExistingMomentAndChatActionsWithoutSendingAnInvitation() {

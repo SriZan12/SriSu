@@ -271,7 +271,7 @@ fun SecureChatScreen(viewModel: SecureChatViewModel, onBack: () -> Unit,
                             page = null
                             if (card == null || edit != null || media.recording) browse() else activityId = card.id
                         }
-                        GlowRow(Icons.Outlined.AutoAwesome, "A little Spark") { openCard(spark) { onOpenSparks(null) } }
+                        GlowRow(Icons.Outlined.AutoAwesome, "A Duet") { openCard(spark) { onOpenSparks(null) } }
                         GlowRow(Icons.Outlined.CalendarMonth, "Plans") { openCard(plan) { onOpenPlans(null) } }
                         GlowRow(Icons.Outlined.WbSunny, "Challenges") { openCard(challenge) { onOpenChallenges(null) } }
                         available.lastOrNull { it.momentReference != null }?.momentReference?.let {
@@ -478,14 +478,14 @@ private fun LazyListState.isNearLatest(thresholdPx: Int): Boolean =
     Column(Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Icon(Icons.Outlined.AutoAwesome, null, Modifier.size(15.dp), tint = MaterialTheme.chatColors.sparkInk)
-            Text("A little Spark", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.chatColors.sparkInk)
+            Text("A Duet", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.chatColors.sparkInk)
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(question, Modifier.weight(1f).padding(top = 8.dp, bottom = 11.dp), style = pureChatSerif())
             Image(painterResource(Res.drawable.glow_pair), null, Modifier.width(70.dp))
         }
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            TextButton(onClick = onOpen) { Text("Open Spark", style = pureChatFooter(MaterialTheme.typography.bodySmall)) }
+            TextButton(onClick = onOpen) { Text("Open Duet", style = pureChatFooter(MaterialTheme.typography.bodySmall)) }
             Button(onClick = inspect) { Text("Answer") }
         }
     }

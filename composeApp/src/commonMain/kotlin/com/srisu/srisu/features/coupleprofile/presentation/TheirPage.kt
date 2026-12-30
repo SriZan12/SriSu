@@ -55,46 +55,48 @@ import kotlin.time.TimeSource
                 val members = profile.members.orEmpty().take(2)
                 Box(Modifier.fillMaxWidth()) {
                     val cover = profile.cover
-                    if (cover?.url != null) Box(Modifier.fillMaxWidth().aspectRatio(1.65f)) {
+                    if (cover?.url != null) Box(Modifier.fillMaxWidth().aspectRatio(1.95f)) {
                         ProtectedImage(state.images[cover.url],null,Modifier.matchParentSize(),
                             BiasAlignment(0f,cover.focalY.coerceIn(0f,1f)*2-1))
-                        Box(Modifier.matchParentSize().background(Brush.verticalGradient(
-                            0f to colors.background.copy(alpha=0f), .5f to colors.background.copy(alpha=0f), 1f to colors.background)))
                     } else Spacer(Modifier.height(if (members.isEmpty()) 64.dp else 128.dp))
                     if (members.isNotEmpty()) Row(Modifier.align(Alignment.BottomCenter).offset(y=32.dp),
-                        horizontalArrangement=Arrangement.spacedBy((-28).dp)) {
-                        members.forEach { ProfileAvatar(it,state.images,Modifier.size(94.dp)) }
+                        horizontalArrangement=Arrangement.spacedBy((-18).dp)) {
+                        members.forEach { ProfileAvatar(it,state.images,Modifier.size(72.dp)) }
                     }
                 }
                 Spacer(Modifier.height(if (members.isEmpty()) 6.dp else 40.dp))
                 Text(members.joinToString(" & ") { it.name }.ifBlank { "A SriSu couple" },
                     Modifier.padding(horizontal=space.gutter).semantics { heading() },
-                    style=ExploreTokens.heading,textAlign=TextAlign.Center)
-                profile.daysTogether?.let { days ->
-                    Surface(Modifier.padding(top=6.dp),shape=MaterialTheme.shapes.pill,color=ExploreTokens.saved(colors)) {
-                        Row(Modifier.padding(12.dp,7.dp),verticalAlignment=Alignment.CenterVertically,
-                            horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                            Icon(painterResource(Res.drawable.discover_medal),null,Modifier.size(16.dp))
-                            Text("Day ${days+1}",style=MaterialTheme.typography.labelMedium)
-                        }
-                    }
-                }
-                if (profile.canFave) Box(Modifier.padding(top=10.dp)) {
+                    style=MaterialTheme.typography.headlineSmall.copy(fontWeight=androidx.compose.ui.text.font.FontWeight.Bold),textAlign=TextAlign.Center)
+                val details = listOfNotNull(
+                    profile.daysTogether?.let { "Day ${it + 1}" },
+                    profile.interests?.shared?.firstOrNull()?.let { "They both love $it" }
+                ).joinToString(" · ")
+                if (details.isNotEmpty()) Text(
+                    details, Modifier.padding(horizontal = space.gutter).padding(top = 8.dp),
+                    style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
+                if (profile.canFave) FlowRow(Modifier.padding(top=10.dp),horizontalArrangement=Arrangement.spacedBy(10.dp,Alignment.CenterHorizontally)) {
                     FaveControl(profile.id,profile.isFaved,FaveStatus(profile.isFaved,pending=state.favePending,error=state.faveError),
                         {_,_-> fave() }, { retry() })
+                    follow?.invoke(profile.id)
                 }
+                if(profile.canFave) Text("Faves are private. Following shares your identity.",
+                    Modifier.padding(horizontal=space.gutter,vertical=6.dp),style=MaterialTheme.typography.bodySmall,
+                    color=colors.onSurfaceVariant,textAlign=TextAlign.Center)
                 Column(Modifier.fillMaxWidth().padding(space.gutter),verticalArrangement=Arrangement.spacedBy(20.dp)) {
+                    if (profile.canViewMoments) prints()
                     state.error?.let { MomentError(it.message,refresh) }
                     if (profile.publishedSections.isEmpty()) Text("This couple keeps their profile private.",style=MaterialTheme.typography.bodyMedium)
                     profile.story?.firstOrNull { it.answer.isNotBlank() }?.let { answer ->
                         ProfileBlock("How it started") {
                             Surface(onClick=story,color=HomeSpace.warm,shape=MaterialTheme.shapes.large) {
                                 Text("“${answer.answer}”",Modifier.fillMaxWidth().padding(space.medium),
-                                    style=ExploreTokens.story,maxLines=3,overflow=TextOverflow.Ellipsis)
+                                    style=MaterialTheme.typography.bodyLarge,maxLines=3,overflow=TextOverflow.Ellipsis)
                             }
                         }
                     }
-                    if (profile.canViewMoments) prints()
                     profile.song?.let { song ->
                         ProfileBlock("Their song") {
                             Row(Modifier.fillMaxWidth().background(HomeSpace.warm,MaterialTheme.shapes.large).padding(12.dp),
@@ -108,15 +110,14 @@ import kotlin.time.TimeSource
                             }
                         }
                     }
-                    profile.interests?.shared?.takeIf { it.isNotEmpty() }?.let { interests ->
-                        ProfileBlock("They both love") {
+                    profile.interests?.shared?.takeIf { it.size > 1 }?.let { interests ->
+                        ProfileBlock("Shared interests") {
                             FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                                 interests.forEach { Text(it,Modifier.background(HomeSpace.warm,CircleShape).padding(14.dp,7.dp),
                                     style=MaterialTheme.typography.labelLarge) }
                             }
                         }
                     }
-                    if(profile.canFave) follow?.invoke(profile.id)
                 }
             }
             Row(Modifier.widthIn(max=ExploreTokens.maxWidth).fillMaxWidth().padding(horizontal=6.dp),
@@ -194,11 +195,11 @@ internal fun remainingPrintTime(print: MomentPreview, serverTime: String): Long 
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val columns = prints.size.coerceAtMost(3)
         val width = ((maxWidth - 8.dp * (columns - 1)) / columns).coerceAtLeast(96.dp)
-        val height = ((maxWidth - 16.dp) / 3).coerceAtLeast(96.dp) * 1.42f
+        val height = if(columns==1) width*.60f else ((maxWidth - 16.dp) / 3).coerceAtLeast(96.dp) * 1.42f
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             prints.forEachIndexed { index, print ->
                 key(print.id) {
-                    Box(Modifier.size(width, height).clickable(role = Role.Button, onClickLabel = "Open Moment") { open(print.id) }) {
+                    Box(Modifier.size(width, height).clip(ExploreTokens.roundPhoto).clickable(role = Role.Button, onClickLabel = "Open Moment") { open(print.id) }) {
                         ExplorePreview(print, load, Modifier.fillMaxSize(), "Moment ${index+1} of ${prints.size}")
                         if (print.caption.isNotBlank()) {
                             Text(print.caption, Modifier.align(Alignment.BottomStart).fillMaxWidth()

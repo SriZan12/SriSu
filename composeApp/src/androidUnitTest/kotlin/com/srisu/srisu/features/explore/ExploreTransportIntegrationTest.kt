@@ -151,6 +151,9 @@ class ExploreTransportIntegrationTest {
             assertEquals(404,assertIs<NetworkAPIResult.Error<*>>(mine.moments.get(privateId)).failure.status)
             val photo=mine.moments.get(photoId).value()
             assertEquals(creator,photo.creator.name);assertFalse(photo.canReply);assertFalse(photo.canEdit)
+            assertTrue(assertNotNull(photo.publicCouple).name.contains(creator))
+            val feedUrl=assertNotNull(photo.photos.first().feedUrl)
+            assertTrue(assertNotNull(mine.explore.image(feedUrl)).isNotEmpty())
             val photoUrl=photo.photos.first().image
             assertTrue(assertNotNull(mine.explore.image(photoUrl)).isNotEmpty())
             val viewer=MomentViewerViewModel(mine.moments,mine.sessions).also {store.put("viewer",it)}
@@ -183,6 +186,7 @@ class ExploreTransportIntegrationTest {
             }).value()
             assertEquals(404,assertIs<NetworkAPIResult.Error<*>>(mine.moments.get(photoId)).failure.status)
             assertNull(mine.explore.image(photoUrl))
+            assertNull(mine.explore.image(feedUrl))
             assertTrue(mine.moments.sequence(target,null,null).value().results.isEmpty())
             assertTrue(mine.explore.validate(listOf(target),"global",creator,interest).value().results.isEmpty())
             assertTrue(mine.explore.feed("faves","local",null).value().results.isEmpty())

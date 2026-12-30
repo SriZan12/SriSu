@@ -37,7 +37,7 @@ import srisu.composeapp.generated.resources.*
 internal fun BetweenNotes(c: HomeCoupleUi, load: HomeImageLoader, actions: HomeActions,
                           interactions: HomeInteractions, retry: () -> Unit, compact: Boolean) {
     var selected by rememberSaveable { mutableIntStateOf(0) }
-    val labels = listOf("Question", "Moment", "Message")
+    val labels = listOf("Duet", "Moment", "Message")
     val icons = listOf(Res.drawable.between_spark, Res.drawable.between_mom, Res.drawable.between_chat)
     val scale = LocalDensity.current.fontScale
     val large = scale > 1.3f
@@ -125,7 +125,7 @@ private fun QuestionNote(c: HomeCoupleUi, load: HomeImageLoader, actions: HomeAc
                 }
                 SpaceButton(when {
                     q.revealed -> "See your answers"
-                    !q.open -> "View question"
+                    !q.open -> "View Duet"
                     mine -> "View my answer"
                     theirs -> "Answer to reveal"
                     else -> "Go first"

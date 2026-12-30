@@ -259,9 +259,10 @@ JSON route arguments. Both working branches remain `dev-core-architecture`; chan
 are uncommitted under the current request. Dating endpoint retirement is paired with
 client removal, while phone partner invitations, individual profiles and Faves remain.
 
-## Sparks (local, 2026-10-23)
+## Duets (Sparks API)
 
-[Sparks implementation and verification](flows/sparks.md) adds four curated decks,
+[Duets implementation and verification](flows/sparks.md) covers the Lovebirds catalogue,
+private picks, an optional adult mood with mutual opt-in, chat follow-ups,
 protected drafts and a mutually revealed pair of Matrix-encrypted answers. Django
 holds ciphertext until both submit; its release gate remains a trusted server
 boundary. The paired `sparks-1` contract and backend migration are additive.

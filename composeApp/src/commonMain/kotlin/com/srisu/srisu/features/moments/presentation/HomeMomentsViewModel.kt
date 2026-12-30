@@ -77,5 +77,20 @@ class HomeMomentsViewModel(private val source: MomentSource, private val session
         return items.firstOrNull { !it.hasOpened } ?: items.firstOrNull()
     }
 
+    suspend fun reactToCover(item: Moment): Boolean {
+        val home = state.value.home ?: return false
+        if (!visible || !state.value.fresh || sessions.stamp()!=stamp || !item.canReply ||
+            home.couple?.id != item.couple || item.createdBy == home.user.id) return false
+        val result = source.react(item.id, !item.reacted)
+        sessions.ensureCurrent(stamp)
+        val updated = (result as? NetworkAPIResult.Success)?.response
+        if (updated?.id != item.id || updated.reacted == item.reacted) {
+            refresh()
+            return false
+        }
+        source.changed()
+        return true
+    }
+
     suspend fun image(url: String) = source.image(url)
 }

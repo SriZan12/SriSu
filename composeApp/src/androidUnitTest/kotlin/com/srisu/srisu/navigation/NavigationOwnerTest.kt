@@ -137,7 +137,7 @@ class NavigationOwnerTest {
     }
     @Test fun unlinkedChatOpensPartnerFlowAndReturnsToMoments() {
         host()
-        assertEquals(listOf("Home","Questions","Moments","Profile"), BottomDestination.entries.map { it.label })
+        assertEquals(listOf("Home","Duets","Moments","Profile"), BottomDestination.entries.map { it.label })
         compose.runOnIdle { AppNavigator(controller).selectBottomDestination(BottomDestination.MOMENTS) }
         compose.waitForIdle()
         compose.runOnIdle { AppNavigator(controller).openMomentsChat(linked=false) }

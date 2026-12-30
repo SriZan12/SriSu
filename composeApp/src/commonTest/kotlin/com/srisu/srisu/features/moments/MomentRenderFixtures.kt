@@ -1,6 +1,10 @@
 package com.srisu.srisu.features.moments
 
 import androidx.compose.runtime.*
+import androidx.compose.ui.platform.testTag
+import com.srisu.srisu.features.explore.presentation.DiscoverTarget
+import com.srisu.srisu.features.explore.presentation.DiscoverPages
+import com.srisu.srisu.features.explore.presentation.DiscoverPager
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
@@ -58,5 +62,29 @@ import com.srisu.srisu.features.moments.presentation.*
                 note=if(name.contains("typing")) "Such a lovely place. Thank you for sharing this." else "")
             MomentViewerContent(state,{},{},{position=(position+it).coerceIn(0,sequence.photos.lastIndex)},{},{},{},{},{},{},{},{},avatar=source)
         }
+    }
+}
+
+@Composable internal fun DiscoverSwipeFixture() {
+    val items = (1L..3L).map { DiscoverTarget(it, it + 10) }
+    DiscoverPager(DiscoverPages(items, 1), true, true, {}) { target ->
+        Box(Modifier.testTag("selected-${target.couple}")) {
+            if (target.couple == 2L) MomentRenderFixture("viewer-swipe")
+            else PublicMomentUiContent(PublicMomentUiFixture.state(), {})
+        }
+    }
+}
+
+/** Same test pixels in two different requests make an empty decode frame measurable. */
+@Composable internal fun DiscoverHandoffFixture(promote: Boolean, presented: (Long) -> Unit) {
+    val items = remember { (1L..3L).map { DiscoverTarget(it, it + 10) } }
+    DiscoverPager(DiscoverPages(items), true, true, {}) { target ->
+        val original = remember(target) { MomentFixtures.image.copyOf() }
+        val ready = target.couple == 1L || promote && target.couple == 2L
+        val post = MomentFixtures.partner.copy(id=target.moment, couple=target.couple,
+            visibility="public", canReply=false, caption="Photo ${target.couple}")
+        val state = MomentViewerState(moment=post, loading=false, fresh=true, imageLoading=!ready,
+            preview=MomentFixtures.image, bytes=original.takeIf { ready })
+        PublicMomentViewerContent(state, {}, {}, {}, {presented(post.id)}, {}, {}, {}, {}, {}, {}, {null})
     }
 }

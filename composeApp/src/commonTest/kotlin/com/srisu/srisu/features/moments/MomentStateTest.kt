@@ -121,6 +121,29 @@ class MomentStateTest {
         val ref=MomentReference(7,3);assertEquals(ref,MomentReference.parse(ref.url))
         listOf("https://example.org/7", "srisu://moments/0/couples/3", "srisu://moments/7/couples/3?photo=secret", "srisu://moments/9999999999999999999/couples/3").forEach {assertNull(MomentReference.parse(it))}
     }
+    @Test fun coverHeartRequiresFreshLinkedPartnerAndConfirmedState()=runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val source=FakeMoments()
+        val vm=HomeMomentsViewModel(source,MomentFixtures.sessions())
+        try {
+            val partner=MomentFixtures.partner
+            assertFalse(vm.reactToCover(partner))
+            vm.visible(true)
+            runCurrent()
+            source.moment=NetworkAPIResult.Success(partner.copy(reacted=true))
+            assertFalse(vm.reactToCover(MomentFixtures.mine))
+            assertFalse(vm.reactToCover(partner.copy(couple=44)))
+            assertTrue(vm.reactToCover(partner))
+            runCurrent()
+            assertFalse(vm.reactToCover(partner.copy(reacted=true)))
+            source.moment=NetworkAPIResult.Success(partner)
+            assertTrue(vm.reactToCover(partner.copy(reacted=true)))
+            assertEquals(0,source.views)
+            vm.visible(false)
+            assertFalse(vm.reactToCover(partner))
+        } finally { vm.viewModelScope.cancel(); Dispatchers.resetMain() }
+    }
+
     @Test fun coversOnlyUseCurrentMemberMomentsAndNeverMarkThemViewed()=runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         val source = object : FakeMoments() {

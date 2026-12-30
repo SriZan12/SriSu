@@ -205,6 +205,11 @@ class SecureChatViewModel(
     val draftOffer = _draftOffer.asStateFlow()
     private var routeDraft: String? = null
     private var draftOffered = false
+    fun offerFollowUp(key: String) {
+        if (_draftOffer.value != null || _edit.value != null || !key.startsWith("duet:")) return
+        draftOffered = false
+        offerDraftPreset(key)
+    }
     fun offerDraftPreset(key: String?) {
         if (draftOffered || routeDraft != null) return
         routeDraft = when (key) {
@@ -217,7 +222,7 @@ class SecureChatViewModel(
             "valentine" -> "Happy Valentine’s Day ❤️"
             "missToo" -> "Miss you too ❤️"
             "nudge" -> "What do you think about our plan?"
-            else -> null
+            else -> key?.takeIf { it.startsWith("duet:") }?.substringAfter(":")?.let { com.srisu.srisu.features.sparks.presentation.duetFollowUp(it) }
         }
         if (savedScope != null) applyRouteDraft()
     }

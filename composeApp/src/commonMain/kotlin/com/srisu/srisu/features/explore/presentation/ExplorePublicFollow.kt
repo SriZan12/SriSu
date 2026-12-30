@@ -2,6 +2,9 @@ package com.srisu.srisu.features.explore.presentation
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -17,8 +20,9 @@ import org.koin.compose.viewmodel.koinViewModel
     var confirm by remember(coupleId) {mutableStateOf(false)}
     LaunchedEffect(coupleId) {vm.enter(coupleId)}
     MomentLifecycle(vm::active)
-    TextButton(onClick={expanded=true;vm.refresh()}) {
-        Text(if(state.snapshot?.isFollowing==true) "Following · manage" else "Public follow options")
+    Button(onClick={expanded=true;vm.refresh()}) {
+        Icon(Icons.Outlined.PersonAdd,null,Modifier.size(17.dp))
+        Text(if(state.snapshot?.isFollowing==true) " Following" else " Follow publicly")
     }
     if(expanded) ModalBottomSheet(onDismissRequest={expanded=false},sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true)) {
         PublicFollowActions(ExploreCouple(coupleId,displayName="Follow this couple"),state,
@@ -45,10 +49,11 @@ import org.koin.compose.viewmodel.koinViewModel
         snapshot?.let {store.accept(coupleId,it.isFaved,it.version)}
         failed=snapshot==null
     }
-    FlowRow(Modifier.widthIn(max=com.srisu.srisu.theme.ExploreTokens.maxWidth).fillMaxWidth(),
-        horizontalArrangement=Arrangement.SpaceBetween, itemVerticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
-        snapshot?.takeIf {it.available}?.let {FaveControl(coupleId,it.isFaved,preferences[coupleId],store::set,store::retry)}
-        if(failed) TextButton(onClick={retry++}) {Text("Retry Fave status")}
-        ExplorePublicFollow(coupleId)
+    val status=preferences[coupleId]
+    when {
+        failed || status?.error!=null -> IconButton(onClick={if(failed) retry++ else store.retry(coupleId)}) {
+            Icon(Icons.Outlined.Refresh,"Retry Fave")
+        }
+        snapshot?.available==true -> FaveStar(coupleId,snapshot?.isFaved==true,status,true,true) {store.set(coupleId,it)}
     }
 }

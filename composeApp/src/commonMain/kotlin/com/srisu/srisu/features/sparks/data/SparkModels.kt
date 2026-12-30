@@ -4,12 +4,13 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.json.JsonObject
 
-@Serializable data class SparkQuestion(val id: String, val deck: String, val text: String)
+@Serializable data class SparkQuestion(val id: String, val deck: String, val text: String, val choices: List<String> = emptyList())
 @Serializable data class SparkDeck(val id: String, val name: String, val subtitle: String, val questions: List<SparkQuestion>)
 @Serializable data class SparkMember(val id: Long, val name: String, val photo: String? = null)
+@Serializable data class DuetAccess(val eligible: Boolean, val enabled: Boolean, val available: Boolean)
 @Serializable data class SparkHome(val decks: List<SparkDeck> = emptyList(), val couple: Long? = null,
     val members: List<SparkMember> = emptyList(), val active: SparkSession? = null,
-    val recent: List<SparkSession> = emptyList(), val unavailable: String? = null)
+    val recent: List<SparkSession> = emptyList(), val unavailable: String? = null, val intimacy: DuetAccess? = null)
 @Serializable data class SparkAnswer(val author: Long, @SerialName("sender_matrix_id") val sender: String,
     val envelope: JsonObject)
 @Serializable data class SparkSession(val id: String, val couple: Long, val creator: Long,
@@ -50,8 +51,9 @@ const val SPARK_ANSWER_LIMIT = 2000
 }
 
 /** Stored only in the existing protected, account-scoped platform session storage. */
-@Serializable data class SparkDraft(val text: String = "", val envelope: JsonObject? = null)
-@Serializable data class SparkStartIntent(val id: String, val couple: Long, val question: String)
+@Serializable data class SparkDraft(val text: String = "", val envelope: JsonObject? = null,
+    val pick: Int? = null, val guess: Int? = null)
+@Serializable data class SparkStartIntent(val id: String, val couple: Long, val question: String, val replaceId: String? = null)
 
 @Serializable data class SparkHistoryPage(val ids: List<String> = emptyList(), val next: String? = null)
 

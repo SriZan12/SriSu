@@ -187,6 +187,14 @@ fun NavGraphBuilder.chatGraph(controller: NavController) {
                 if(route.momentId!=null && route.momentCoupleId!=null && route.momentId>0 && route.momentCoupleId>0)
                     vm.openMomentReply(com.srisu.srisu.features.moments.data.MomentReference(route.momentId,route.momentCoupleId,publicShare=route.origin=="publicMoment"))
             }
+            LaunchedEffect(entry) {
+                entry.savedStateHandle.getStateFlow<String?>("duetFollow", null).collect { key ->
+                    if (key != null) {
+                        vm.offerFollowUp(key)
+                        entry.savedStateHandle.set<String?>("duetFollow", null)
+                    }
+                }
+            }
             DisposableEffect(entry, roomId) {
                 onDispose { vm.leaveDestination() }
             }

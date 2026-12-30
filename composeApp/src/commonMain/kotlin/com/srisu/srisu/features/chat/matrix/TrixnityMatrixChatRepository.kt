@@ -479,7 +479,7 @@ class TrixnityMatrixChatRepository(
         val pair = richRoom(session.roomId)
         val active = pair.second
         require(active.coupleId == session.couple && active.membershipEpoch == session.epoch &&
-            active.matrixRoomId.full == session.matrixRoomId) { "This Spark belongs to an unavailable conversation." }
+            active.matrixRoomId.full == session.matrixRoomId) { "This Duet belongs to an unavailable conversation." }
         return pair
     }
 

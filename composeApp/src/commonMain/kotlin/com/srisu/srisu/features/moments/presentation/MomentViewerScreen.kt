@@ -14,22 +14,28 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.srisu.srisu.components.DraftOutlinedTextField
 import com.srisu.srisu.features.moments.data.MomentReference
 import com.srisu.srisu.theme.*
+import com.srisu.srisu.navigation.CoupleAccess
+import com.srisu.srisu.navigation.CoupleAccessCoordinator
+import org.koin.compose.koinInject
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import srisu.composeapp.generated.resources.*
 import kotlin.time.Instant
 
 @Composable fun MomentViewerScreen(momentId: Long?,coupleId: Long?,creatorId: Long?,onBack: ()->Unit,
-    onReply: (MomentReference)->Unit, vm: MomentViewerViewModel=koinViewModel(), onProfile: ((Long)->Unit)?=null) {
+    onReply: (MomentReference)->Unit, vm: MomentViewerViewModel=koinViewModel(), onProfile: ((Long)->Unit)?=null, appreciate:Boolean=false,
+    discover: Boolean = false) {
     val state by vm.state.collectAsStateWithLifecycle()
     val notificationOwner=remember { Any() }
-    DisposableEffect(state.moment?.id) {
+    if (LocalDiscoverSelected.current) DisposableEffect(state.moment?.id) {
         state.moment?.let { com.srisu.srisu.features.notifications.NotificationVisibility.show(notificationOwner,
             com.srisu.srisu.features.moments.navigation.MomentViewerDestination(it.id,it.couple)) }
         onDispose { com.srisu.srisu.features.notifications.NotificationVisibility.hide(notificationOwner) }
     }
-    LaunchedEffect(momentId,coupleId,creatorId) { vm.open(momentId,coupleId,creatorId) }
-    MomentLifecycle(vm::active)
+    if (!discover) {
+        LaunchedEffect(momentId,coupleId,creatorId) { vm.open(momentId,coupleId,creatorId) }
+        MomentLifecycle(vm::active)
+    }
     // A bounded visual bridge between authorized previews and fresh detail. Never use it for receipts.
     var transition by remember { mutableStateOf<ByteArray?>(null) }
     LaunchedEffect(transition,state.loading,state.imageLoading) {
@@ -46,10 +52,19 @@ import kotlin.time.Instant
     val partner by key(ownCouple) { produceState<com.srisu.srisu.features.moments.data.MomentPerson?>(null) {
         if(ownCouple!=null) value=vm.partner(ownCouple)
     } }
+    var startWriting by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(appreciate) }
     Box(Modifier.fillMaxSize()) {
         if(state.moment?.let {it.visibility=="public" && !it.canReply && !it.canEdit}==true && onProfile!=null) {
+            val access by koinInject<CoupleAccessCoordinator>().state.collectAsStateWithLifecycle()
+            val linked=(access as? CoupleAccess.Ready)?.coupleId
+            val names=com.srisu.srisu.core.identity.LocalPartnerNames.current
+            val recipient=names.partnerId?.takeIf {linked!=null && names.coupleId==linked}?.let {
+                com.srisu.srisu.features.moments.data.MomentPerson(it,names.canonicalName ?: "partner")
+            }
             PublicMomentViewerContent(state,onBack,vm::refresh,vm::move,vm::presented,vm::videoPresented,
                 vm::note,vm::sendNote,vm::loadNotes,vm::closeNotes,onProfile,vm::image,
+                startWriting=startWriting && state.moment?.id==momentId,onStarted={startWriting=false},
+                recipient=recipient,share=if(linked!=null) onReply else null,
                 onSlide=slide,actions={ com.srisu.srisu.features.explore.presentation.PublicMomentActions(it) })
         } else MomentViewerContent(state,onBack,vm::refresh,vm::move,vm::presented,vm::react,vm::editCaption,vm::saveCaption,vm::delete,
             vm::note,vm::sendNote,onReply, onNotes=vm::loadNotes,onCloseNotes=vm::closeNotes,onNoteReply=vm::replyToNote,
@@ -68,11 +83,11 @@ import kotlin.time.Instant
     avatar: suspend (String)->ByteArray? = { null }, onVideoPresented: (Long)->Unit = {},
     partner:com.srisu.srisu.features.moments.data.MomentPerson?=null,
     pausedState:MutableState<Boolean> = remember { mutableStateOf(true) },
-    onSlide:((Int,ByteArray?)->Unit)?=null,onProfile:((Long)->Unit)?=null,writing:Boolean=false,write:(()->Unit)?=null,actions:@Composable (Long)->Unit={}) {
+    onSlide:((Int,ByteArray?)->Unit)?=null,onProfile:((Long)->Unit)?=null,writing:Boolean=false,canShare:Boolean=false,write:(()->Unit)?=null,actions:@Composable (Long)->Unit={}) {
     val colors=MaterialTheme.colorScheme
     val space=MaterialTheme.spacing
     val moment=state.moment
-    MomentSystemBars(lightTop=false,lightBottom=false)
+    if (LocalMomentPageMoving.current == null) MomentSystemBars(lightTop=false,lightBottom=false)
     var confirmDelete by remember(moment?.id) { mutableStateOf(false) }
     Surface(color=MomentPalette.night,contentColor=MomentPalette.white,modifier=Modifier.fillMaxSize()) {
         when {
@@ -84,14 +99,20 @@ import kotlin.time.Instant
             }
             else -> Afterlight(state,moment,partner,avatar,onBack,onRetry,onMove,onSlide,onPresented,onVideoPresented,
                 onReact,{onEdit(moment.caption)},{confirmDelete=true},onReply,{onNotes(false)},pausedState,onProfile,
-                writing || confirmDelete || state.captionDraft!=null || state.notes!=null,write,actions) {
+                writing || confirmDelete || state.captionDraft!=null || state.notes!=null,write,actions,canShare) {
                 MomentAppreciationField(state.note,state.noteSent,!state.busy,onNote,onSendNote)
             }
         }
     }
     if(onProfile==null && state.notes!=null && state.fresh) ModalBottomSheet(onDismissRequest=onCloseNotes) {
         androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxWidth().imePadding(),contentPadding=PaddingValues(space.gutter),verticalArrangement=Arrangement.spacedBy(space.medium)) {
-            item { Text(stringResource(Res.string.moment_appreciations),style=MaterialTheme.typography.titleLarge) }
+            item {
+                Row(verticalAlignment=Alignment.CenterVertically) {
+                    Text(stringResource(Res.string.moment_appreciations),Modifier.weight(1f),style=MaterialTheme.typography.titleLarge)
+                    IconButton(onCloseNotes) {Icon(Icons.Outlined.Close,"Close appreciations")}
+                }
+                Text("Only you two and the sender can read each thread.",style=MaterialTheme.typography.bodySmall,color=colors.onSurfaceVariant)
+            }
             if(state.notesLoading) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
             state.error?.let {item {MomentError(it,{onNotes(false)})}}
             if(state.notes.isEmpty() && !state.notesLoading) item {Text(stringResource(Res.string.moment_notes_empty))}

@@ -29,7 +29,12 @@ internal object SparkFixtures {
     }
     val session = SparkFixtures.session
     val base = SparkState(home = SparkFixtures.home, daily = SparkDaily(session, "2026-11-13", "Asia/Kathmandu"), account = 1, loading = false, fresh = true, secure = true)
+    val lovebirds = listOf("playful","memories","romance","deep","future").map { key ->
+        SparkDeck(key,key.replaceFirstChar { it.uppercase() },"",listOf(SparkQuestion("$key-1-v2",key,"A sample prompt")))
+    }
     val state = when {
+        name.startsWith("lovebirds") -> base.copy(home = SparkFixtures.home.copy(decks = lovebirds, intimacy = DuetAccess(true,false,false)),
+            daily = base.daily?.copy(session = session.copy(deck = "memories", question = "Which ordinary day with me would you live twice?", submittedBy = listOf(2L))))
         name.startsWith("catalogue-active") -> base.copy(home = SparkFixtures.home.copy(active = session))
         name.startsWith("answer") -> base.copy(session = session.copy(submittedBy = listOf(2)), draft = SparkDraft("The way you make room for people. You listen with your whole heart, even on the busiest days."))
         name.startsWith("waiting") -> base.copy(session = session.copy(submittedBy = listOf(1)), answers = mapOf(1L to "You make the little things feel important."))
