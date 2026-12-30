@@ -74,6 +74,42 @@ class PublicMomentDeviceTest {
         File(instrumentation.targetContext.filesDir,"public-moment-$name.png").outputStream().use {bitmap.compress(Bitmap.CompressFormat.PNG,100,it)}
         bitmap.recycle()
     }
+    @Test fun swipeAndEnlargeOnPhone() {
+        val photos=List(3) { index ->
+            val bitmap=Bitmap.createBitmap(320,240,Bitmap.Config.ARGB_8888)
+            bitmap.eraseColor(android.graphics.Color.rgb(84+index*55,155,179)) // theme-audit: image pixels — synthetic fixture
+            ByteArrayOutputStream().use { out ->
+                bitmap.compress(Bitmap.CompressFormat.JPEG,92,out)
+                bitmap.recycle()
+                out.toByteArray()
+            }
+        }
+        val post=Moment(10,3,2,MomentPerson(2,"Maya"),canReply=true,
+            photos=photos.indices.map { MomentPhoto(it.toLong()+1,"image-$it",width=320,height=240,previewUrl="preview-$it") },
+            publishedAt="2026-11-25T06:00:00Z",expiresAt="2026-11-26T06:00:00Z",serverTime="2026-11-25T07:00:00Z")
+        val presented=mutableSetOf<Int>()
+        compose.setContent {
+            var index by remember {mutableIntStateOf(0)}
+            val active=index
+            SriSuTheme {
+                MomentViewerContent(MomentViewerState(moment=post,photo=active,bytes=photos[active],loading=false,
+                    fresh=true,hasPrevious=active>0,hasNext=active<2), {}, {}, {index+=it}, {presented+=active},
+                    {},{},{},{},{},{},{},avatar={photos[it.substringAfterLast("-").toInt()]})
+            }
+        }
+        compose.waitUntil(8_000) { presented.contains(0) }
+        compose.runOnIdle { assertEquals(setOf(0),presented) }
+        compose.onNodeWithTag("afterlight-pager").performTouchInput { swipeLeft() }
+        compose.onNodeWithTag("afterlight-thumb-1").assertIsSelected()
+        compose.onNodeWithTag("afterlight-pager").performTouchInput { click() }
+        compose.onNodeWithContentDescription("Back to Moment").assertIsDisplayed()
+        compose.onNodeWithTag("afterlight-pager").performTouchInput { swipeRight() }
+        compose.onNodeWithContentDescription("Back to Moment").performClick()
+        compose.onNodeWithTag("afterlight-thumb-0").assertIsSelected()
+        compose.onNodeWithTag("afterlight-thumb-2").performTouchInput { click() }
+        compose.onNodeWithTag("afterlight-thumb-2").assertIsSelected()
+    }
+
     @Test fun largeTextAppreciationRemainsAboveKeyboardAndRetainsDraftAfterFailure() {
         val info=instrumentation.uiAutomation.serviceInfo
         previousAccessibilityFlags=info.flags

@@ -303,7 +303,8 @@ class MomentStateTest {
             override suspend fun get(id:Long):MomentResult<Moment> = NetworkAPIResult.Success(if(id==7L) MomentFixtures.mine else MomentFixtures.partner)
         }
         val vm=MomentViewerViewModel(source,MomentFixtures.sessions())
-        try {vm.open(null,3,2);vm.active(true);runCurrent();assertEquals(8,vm.state.value.moment?.id)
+        // A couple-wide sequence can include posts from both authors.
+        try {vm.open(null,3,null);vm.active(true);runCurrent();assertEquals(8,vm.state.value.moment?.id)
             vm.move(1);runCurrent();assertEquals(7,vm.state.value.moment?.id);vm.move(-1);runCurrent();assertEquals(8,vm.state.value.moment?.id)
         } finally {vm.viewModelScope.cancel();Dispatchers.resetMain()}
     }

@@ -83,6 +83,7 @@
       "backend_start": "2a7d1f7d502bbaf3fb11b2330835a0d64bbe3ea5",
       "contract": "core-1: moments-1",
       "flow": "docs/flows/moments.md",
+      "postcards_afterlight": "docs/flows/moments.md#postcards-and-afterlight",
       "backend_guide": "../SriSu-backend/docs/couple_moments.md",
       "figma_page": "1:3",
       "migration": "social.0016_couplemomentmodel_revision_and_more",

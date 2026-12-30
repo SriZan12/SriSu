@@ -57,7 +57,7 @@ class MomentRenderTest {
         }
         compose.mainClock.advanceTimeBy(500);compose.waitForIdle()
         if(name.startsWith("create")) compose.onNodeWithTag(if(keyboardViewport) "moment-caption-done" else "moment-share").assertIsDisplayed()
-        compose.mainClock.autoAdvance=true
+        compose.mainClock.autoAdvance=name!="viewer-swipe"
         check()
         val file=File("build/reports/moments/android-$name.png").apply {parentFile?.mkdirs()}
         compose.runOnIdle {
@@ -72,30 +72,33 @@ class MomentRenderTest {
     @Test fun homeOffline()=render("home-offline")
     @Test fun homeSmallLargeText()=render("home-long-small-large-text",fontScale=1.6f,small=true)
     @Test fun selection()=render("create-select") {
-        compose.onNodeWithTag("moment-add-first-photo").assertIsDisplayed().assertIsEnabled()
+        compose.onNodeWithTag("moment-library").assertIsDisplayed().assertIsEnabled()
         compose.onNodeWithContentDescription("Add or edit caption").assertIsDisplayed()
-        compose.onNode(hasText("Just you two") and isSelectable()).assertIsSelected()
+        compose.onNodeWithTag("moment-audience").assertTextContains("Just you two")
         compose.onNodeWithTag("moment-share").assertIsNotEnabled()
     }
     @Test fun emptySmallLargeText()=render("create-select-small",small=true,fontScale=2f)
     @Test fun emptyLandscape()=render("create-select-landscape",landscape=true)
     @Test fun addThenRemoveLastPhotoKeepsCaptionAndAudience()=render("create-select-flow") {
         compose.onNodeWithTag("moment-share").assertIsNotEnabled()
-        compose.onNodeWithContentDescription("Add or edit caption").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Add or edit caption").performClick()
         compose.onNode(hasSetTextAction()).performTextInput("A little thought before choosing a photo.")
         compose.onNode(hasSetTextAction()).performImeAction()
+        compose.onNodeWithTag("moment-audience").performClick()
         compose.onNodeWithText("Public").performScrollTo().performClick()
-        compose.onNodeWithTag("moment-add-first-photo").performScrollTo().performClick()
+        compose.onNodeWithTag("moment-library").performScrollTo().performClick()
+        compose.onNodeWithTag("moment-add-first-photo").performClick()
         compose.onNodeWithTag("moment-share").assertIsEnabled()
         compose.onNodeWithContentDescription("Remove selected photo").performScrollTo().performClick()
-        compose.onNodeWithTag("moment-add-first-photo").assertIsDisplayed()
+        compose.onNodeWithTag("moment-library").assertIsDisplayed()
         compose.onNodeWithTag("moment-share").assertIsNotEnabled()
         compose.onNodeWithText("A little thought before choosing a photo.").assertExists()
-        compose.onNode(hasText("Public") and isSelectable()).assertIsSelected()
+        compose.onNodeWithTag("moment-audience").assertTextContains("Public")
     }
     @Test fun cancelledSelectionStaysInComposer()=render("create-select-cancel") {
+        compose.onNodeWithTag("moment-library").performScrollTo().performClick()
         compose.onNodeWithTag("moment-add-first-photo").performClick()
-        compose.onNodeWithTag("moment-add-first-photo").assertIsDisplayed()
+        compose.onNodeWithTag("moment-library").assertIsDisplayed()
         compose.onNodeWithContentDescription("Open camera").assertIsEnabled()
         compose.onNodeWithTag("moment-share").assertIsNotEnabled()
     }
@@ -110,21 +113,25 @@ class MomentRenderTest {
         compose.onNodeWithTag("moment-record-video").assertIsDisplayed()
     }
     @Test fun cropApplyCancelAndFullRestore()=render("create-crop-applied") {
+        compose.onNodeWithTag("moment-photo-crop").performScrollTo().performClick()
+        compose.waitUntil(8_000) { compose.onAllNodes(hasTestTag("moment-crop-apply") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("moment-photo-full").assertIsSelected()
         compose.onNodeWithTag("moment-photo-fill").performScrollTo().performClick()
         compose.onNodeWithTag("moment-photo-full").assertIsNotSelected()
-        compose.onNodeWithTag("moment-photo-crop").performClick()
-        compose.waitUntil(8_000) { compose.onAllNodes(hasTestTag("moment-crop-apply") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("moment-crop-ratio-1:1").performClick()
         compose.onNodeWithTag("moment-crop-zoom").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetProgress) { it(2f) }
         compose.onNodeWithTag("moment-crop-canvas").performTouchInput { swipe(center, center + androidx.compose.ui.geometry.Offset(50f, 80f)) }
         compose.onNodeWithTag("moment-crop-apply").performClick()
+        compose.onNodeWithTag("moment-photo-crop").performScrollTo().performClick()
+        compose.waitUntil(8_000) { compose.onAllNodes(hasTestTag("moment-crop-apply") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("moment-photo-full").assertIsNotSelected()
-        compose.onNodeWithTag("moment-photo-crop").performClick()
         compose.onNodeWithTag("moment-crop-reset").performClick()
         compose.onNodeWithTag("moment-crop-cancel").performClick()
+        compose.onNodeWithTag("moment-photo-crop").performScrollTo().performClick()
+        compose.waitUntil(8_000) { compose.onAllNodes(hasTestTag("moment-crop-apply") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("moment-photo-full").assertIsNotSelected()
         compose.onNodeWithTag("moment-photo-full").performClick().assertIsSelected()
+        compose.onNodeWithTag("moment-crop-apply").performClick()
         compose.onNodeWithTag("moment-share").assertIsDisplayed().assertIsEnabled()
     }
     @Test fun cropDark()=render("create-crop-dark",dark=true) {
@@ -141,7 +148,7 @@ class MomentRenderTest {
         compose.onNodeWithTag("moment-crop-reset").performScrollTo().assertIsDisplayed()
     }
     @Test fun cropLandscape()=render("create-crop-landscape",landscape=true) {
-        compose.onNodeWithTag("moment-photo-crop").performClick()
+        compose.onNodeWithTag("moment-photo-crop").performScrollTo().performClick()
         compose.waitUntil(8_000) { compose.onAllNodes(hasTestTag("moment-crop-apply") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("moment-crop-ratio-4:5").performClick()
         compose.onNodeWithTag("moment-crop-apply").assertIsDisplayed()
@@ -157,10 +164,14 @@ class MomentRenderTest {
     @Test fun previewShort()=render("create-short",short=true)
     @Test fun previewDark()=render("create-dark",dark=true)
     @Test fun largeTextCanChoosePublicAndReturnToPrivate()=render("create-large-interaction",small=true,fontScale=2f) {
+        compose.onNodeWithTag("moment-audience").performClick()
         compose.onNodeWithText("Public").performScrollTo().performClick()
+        compose.onNodeWithTag("moment-share").performClick()
         compose.onNodeWithText("This Moment and its caption will appear in discovery. Replies from other people stay private appreciation notes.").assertExists()
+        compose.onNodeWithText("Cancel").performClick()
+        compose.onNodeWithTag("moment-audience").performClick()
         compose.onNodeWithText("Just you two").performScrollTo().performClick()
-        compose.onNode(hasText("Just you two") and isSelectable()).assertIsSelected()
+        compose.onNodeWithTag("moment-audience").assertTextContains("Just you two")
         compose.onNodeWithTag("moment-share").assertIsDisplayed().assertIsEnabled()
     }
     @Test fun captionDoneKeepsDraftAndReturnsToAudience()=render("create-edit-interaction",small=true) {
@@ -169,12 +180,12 @@ class MomentRenderTest {
         compose.onNode(hasSetTextAction()).performImeAction()
         compose.onNode(hasSetTextAction()).assertDoesNotExist()
         compose.onNodeWithText("A little thought for you.\nSee you soon.").assertExists()
-        compose.onNodeWithText("Public").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("moment-audience").assertIsDisplayed()
         compose.onNodeWithTag("moment-share").assertIsDisplayed()
     }
     @Test fun progressPreventsChangesAndDuplicateShare()=render("create-progress-interaction") {
         compose.onNodeWithTag("moment-share").assertIsNotEnabled()
-        compose.onNode(hasText("Public") and isSelectable()).assertIsNotEnabled()
+        compose.onNodeWithTag("moment-audience").assertIsNotEnabled()
         compose.onNodeWithContentDescription("Remove selected photo").assertIsNotEnabled()
     }
     @Test fun navigation()=render("navigation-home")
@@ -191,4 +202,21 @@ class MomentRenderTest {
     @Test fun unavailable()=render("viewer-unavailable")
     @Test fun dark()=render("home-active-dark",dark=true)
     @Test fun viewerSmallLargeText()=render("viewer-long-small-large-text",fontScale=1.6f,small=true)
+    @Test fun swipeAndTap()=render("viewer-swipe") {
+        compose.onNodeWithTag("afterlight-pager").performTouchInput { swipeLeft() }
+        compose.mainClock.advanceTimeBy(800)
+        compose.onNodeWithTag("afterlight-thumb-1").assertIsSelected()
+        compose.onNodeWithTag("afterlight-thumb-2").performClick()
+        compose.mainClock.advanceTimeBy(800)
+        compose.onNodeWithTag("afterlight-thumb-2").assertIsSelected()
+        compose.onNodeWithTag("afterlight-pager").performTouchInput { swipeRight() }
+        compose.mainClock.advanceTimeBy(800)
+        compose.onNodeWithTag("afterlight-thumb-1").assertIsSelected()
+    }
+    @Test fun swipeDraft()=render("create-preview-swipe") {
+        compose.onNodeWithTag("postcard-pager").performTouchInput { swipeLeft() }
+        compose.onNodeWithTag("postcard-thumb-1").assertIsSelected()
+        compose.onNodeWithTag("postcard-pager").performTouchInput { swipeRight() }
+        compose.onNodeWithTag("postcard-thumb-0").assertIsSelected()
+    }
 }

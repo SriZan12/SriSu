@@ -17,7 +17,7 @@
     <string name="moment_caption_done">Done</string>
     <string name="moment_photo_selected">Selected photo %1$d of %2$d</string>
     <string name="moment_photo_select">Select photo %1$d</string>
-    <string name="moment_photo_add">Add photos</string>
+    <string name="moment_photo_add">Add photos or videos</string>
     <string name="moment_photo_camera">Take another photo</string>
     <string name="moment_photo_earlier">Move photo earlier</string>
     <string name="moment_photo_later">Move photo later</string>

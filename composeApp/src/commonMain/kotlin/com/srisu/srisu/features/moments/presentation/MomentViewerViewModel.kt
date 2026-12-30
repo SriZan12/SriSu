@@ -7,8 +7,18 @@ import com.srisu.srisu.core.session.SessionCoordinator
 import com.srisu.srisu.features.moments.data.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
 import kotlin.time.Instant
+
+data class MomentFrame(
+    val momentId: Long, val index: Int, val photo: MomentPhoto?,
+    val deadline: kotlin.time.TimeMark? = null,
+)
+
+internal fun Moment.frames(deadline: kotlin.time.TimeMark? = null): List<MomentFrame> =
+    photos.mapIndexed { i, photo -> MomentFrame(id, i, photo, deadline) }
+        .ifEmpty { listOf(MomentFrame(id, 0, null, deadline)) }
 
 data class MomentViewerState(val moment: Moment? = null, val photo: Int = 0, val bytes: ByteArray? = null,
     val loading: Boolean = true, val imageLoading: Boolean = false, val fresh: Boolean = false,
@@ -17,7 +27,8 @@ data class MomentViewerState(val moment: Moment? = null, val photo: Int = 0, val
     val notes: List<MomentNote>? = null, val notesLoading: Boolean = false, val notesNext: Boolean = false,
     val noteReplyId: Long? = null, val noteReplyDraft: String = "",
     val playback: MomentPlayback? = null, val videoReady: Boolean = false,
-    val captionDraft: String? = null, val hasPrevious: Boolean = false, val hasNext: Boolean = false)
+    val captionDraft: String? = null, val hasPrevious: Boolean = false, val hasNext: Boolean = false,
+    val frames: List<MomentFrame> = emptyList())
 
 @OptIn(kotlin.time.ExperimentalTime::class)
 class MomentViewerViewModel(private val source: MomentSource, private val sessions: SessionCoordinator) : ViewModel() {
@@ -29,6 +40,30 @@ class MomentViewerViewModel(private val source: MomentSource, private val sessio
     private var couple: Long?=null
     private var creator: Long?=null
     private var sequence=emptyList<Long>()
+    private var pendingPhoto = 0
+    private val known = mutableMapOf<Long, List<MomentFrame>>()
+
+    // Keep only media descriptors. The server still checks access on every preview and detail.
+    private fun rememberPage(page: MomentPage, startedAt: kotlin.time.TimeMark) {
+        page.results.filter { it.couple == couple && (creator == null || it.createdBy == creator) }.forEach { m ->
+            val ttl = runCatching { Instant.parse(m.expiresAt) - Instant.parse(m.serverTime) }.getOrNull()
+            if (ttl != null) known[m.id] = m.frames(startedAt + ttl)
+        }
+    }
+
+    private fun strip(moment: Moment): List<MomentFrame> {
+        if (moment.id !in sequence) return moment.frames()
+        return sequence.flatMap { id ->
+            if (id == moment.id) moment.frames() else known[id].orEmpty().filter { it.deadline?.hasPassedNow() != true }
+        }
+    }
+
+    suspend fun partner(coupleId: Long): MomentPerson? {
+        val home = (source.home() as? NetworkAPIResult.Success)?.response ?: return null
+        return home.couple?.takeIf { it.id == coupleId && sessions.stamp() == stamp }
+            ?.members?.singleOrNull { it.id != home.user.id }
+    }
+
     private var cursor: String?=null
     private var sequenceStarted=false
     private var sequenceWork: Job?=null
@@ -54,7 +89,7 @@ class MomentViewerViewModel(private val source: MomentSource, private val sessio
         if(active==value) return
         active=value
         if(value && started) refresh()
-        else if(!value) { generation++; work?.cancel();sequenceWork?.cancel();publicAccess?.cancel();closeNotes(); mutable.update { it.copy(bytes=null,playback=null,videoReady=false,fresh=false,imageLoading=false,busy=false) } }
+        else if(!value) { known.clear();sequence=emptyList();sequenceStarted=false;cursor=null;generation++; work?.cancel();sequenceWork?.cancel();publicAccess?.cancel();closeNotes(); mutable.update { it.copy(frames=emptyList(),bytes=null,playback=null,videoReady=false,fresh=false,imageLoading=false,busy=false) } }
     }
     private fun current(own: Int): Boolean = generation==own && sessions.stamp()==stamp && active
     fun refresh() {
@@ -64,12 +99,14 @@ class MomentViewerViewModel(private val source: MomentSource, private val sessio
         work=viewModelScope.launch {
             mutable.update { it.copy(loading=true,busy=false,error=null,unavailable=null,fresh=false,bytes=null,playback=null,videoReady=false) }
             if(currentId==null && couple!=null) {
+                val pageStart=TimeSource.Monotonic.markNow()
                 val result=source.sequence(couple!!,creator,null)
                 if(!current(own)) return@launch
                 val page=(result as? NetworkAPIResult.Success)?.response
                 if(page==null) { failure(result as? NetworkAPIResult.Error); return@launch }
-                sequence=page.results.map { it.id }.distinct(); cursor=momentCursor(page.next);sequenceStarted=true
-                currentId=page.results.firstOrNull { !it.hasOpened }?.id ?: sequence.firstOrNull()
+                rememberPage(page,pageStart)
+                sequence=page.results.filter {it.couple==couple && (creator==null || it.createdBy==creator)}.map { it.id }.distinct(); cursor=momentCursor(page.next);sequenceStarted=true
+                currentId=page.results.firstOrNull { it.id in sequence && !it.hasOpened }?.id ?: sequence.firstOrNull()
             }
             val id=currentId
             if(id==null) { mutable.update { it.copy(loading=false,unavailable="empty") }; return@launch }
@@ -78,11 +115,13 @@ class MomentViewerViewModel(private val source: MomentSource, private val sessio
             if(!current(own)) return@launch
             val moment=(result as? NetworkAPIResult.Success)?.response
             if(moment==null) { failure(result as? NetworkAPIResult.Error); return@launch }
-            if(couple!=null && couple!=moment.couple) { mutable.update { it.copy(loading=false,unavailable="unavailable") }; return@launch }
+            if(moment.id!=id || (couple!=null && couple!=moment.couple) || (creator!=null && creator!=moment.createdBy)) { mutable.update { it.copy(loading=false,unavailable="unavailable") }; return@launch }
             val remaining=runCatching { (Instant.parse(moment.expiresAt)-Instant.parse(moment.serverTime)).inWholeMilliseconds-startedAt.elapsedNow().inWholeMilliseconds }.getOrDefault(0)
             if(remaining<=0) { expired(); return@launch }
-            val photo=if(state.value.moment?.id==id) state.value.photo.coerceAtMost((moment.photos.size-1).coerceAtLeast(0)) else 0
-            mutable.update { it.copy(moment=moment,photo=photo,loading=false,fresh=true,imageLoading=true,
+            val photo=(if(state.value.moment?.id==id) state.value.photo else pendingPhoto).coerceIn(0,moment.photos.lastIndex.coerceAtLeast(0))
+            pendingPhoto=0
+            known[id]=moment.frames(TimeSource.Monotonic.markNow()+remaining.milliseconds)
+            mutable.update { it.copy(moment=moment,frames=strip(moment),photo=photo,loading=false,fresh=true,imageLoading=true,
                 hasPrevious=photo>0 || sequence.indexOf(id)>0,
                 hasNext=photo<moment.photos.lastIndex || sequence.indexOf(id) in 0 until sequence.lastIndex || (id in sequence && cursor!=null)) }
             expiry?.cancel(); expiry=viewModelScope.launch { delay(remaining); if(currentId==id && sessions.stamp()==stamp) expired() }
@@ -132,6 +171,7 @@ class MomentViewerViewModel(private val source: MomentSource, private val sessio
                     if(current(own)) mutable.update {it.copy(error="Couldn’t load nearby Moments. Please retry.")}
                     return@launch
                 }
+                val pageStart=TimeSource.Monotonic.markNow()
                 val result=source.sequence(coupleId,creator,requestCursor)
                 currentCoroutineContext().ensureActive();if(!current(own)) return@launch
                 val page=(result as? NetworkAPIResult.Success)?.response
@@ -141,10 +181,11 @@ class MomentViewerViewModel(private val source: MomentSource, private val sessio
                     else mutable.update {it.copy(error=error?.message ?: "Couldn’t load nearby Moments. Please retry.")}
                     return@launch
                 }
+                rememberPage(page,pageStart)
                 sequence=(sequence+page.results.filter {it.couple==coupleId && (creator==null || it.createdBy==creator)}.map {it.id}).distinct()
                 sequenceStarted=true;cursor=momentCursor(page.next)
                 if(id in sequence) {
-                    mutable.update {state->state.copy(hasPrevious=state.photo>0 || sequence.indexOf(id)>0,
+                    mutable.update {state->state.copy(frames=state.moment?.let(::strip).orEmpty(),hasPrevious=state.photo>0 || sequence.indexOf(id)>0,
                         hasNext=state.photo<(state.moment?.photos?.lastIndex ?: -1) || sequence.indexOf(id)<sequence.lastIndex || cursor!=null)}
                     return@launch
                 }
@@ -189,6 +230,15 @@ class MomentViewerViewModel(private val source: MomentSource, private val sessio
     fun move(direction: Int) {
         if(state.value.loading || !state.value.fresh || state.value.busy) return
         val moment=state.value.moment ?: return
+        if (direction == 0) return
+        val frames = state.value.frames
+        val at = frames.indexOfFirst { it.momentId == moment.id && it.index == state.value.photo }
+        val target = if (at >= 0) frames.getOrNull(at + direction) else null
+        if (target != null && target.momentId != moment.id) {
+            pendingPhoto = target.index
+            selectMoment(target.momentId)
+            return
+        }
         val index=state.value.photo+direction
         if(index in moment.photos.indices) {
             work?.cancel();sequenceWork?.cancel(); val own=++generation
@@ -205,11 +255,13 @@ class MomentViewerViewModel(private val source: MomentSource, private val sessio
             work=viewModelScope.launch {
                 val own=generation
                 mutable.update { it.copy(loading=true) }
+                val pageStart=TimeSource.Monotonic.markNow()
                 val result=source.sequence(couple!!,creator,cursor)
                 if(!current(own)) return@launch
                 val page=(result as? NetworkAPIResult.Success)?.response
                 if(page==null) { failure(result as? NetworkAPIResult.Error); return@launch }
-                val extra=page.results.map { it.id }.filterNot { it in sequence }
+                rememberPage(page,pageStart)
+                val extra=page.results.filter {it.couple==couple && (creator==null || it.createdBy==creator)}.map { it.id }.filterNot { it in sequence }
                 sequence=(sequence+extra).distinct(); cursor=momentCursor(page.next)
                 mutable.update { it.copy(loading=false) }
                 if(extra.isNotEmpty()) selectMoment(extra.first())
