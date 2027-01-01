@@ -44,6 +44,8 @@ internal fun PlanTicket(plan: Plan, c: HomeCoupleUi, load: HomeImageLoader, acti
     val days = now.toLocalDateTime(zone).date.daysUntil(date.date)
     val minutes = kotlin.math.ceil((plan.instant - now).inWholeMilliseconds / 60_000.0).toLong()
     val whenText = when {
+        incoming && plan.change!=null -> "Change suggested"
+        waiting && plan.change!=null -> "Change sent"
         incoming -> "${c.partner.name} invited you"
         waiting -> "Invitation sent"
         minutes in 1..59 -> "IN $minutes MIN"
@@ -67,7 +69,11 @@ internal fun PlanTicket(plan: Plan, c: HomeCoupleUi, load: HomeImageLoader, acti
     Column(Modifier.fillMaxWidth().clip(H.card).background(B.ticket)) {
         BoxWithConstraints(Modifier.fillMaxWidth().clickable { actions.onPlan(plan.id) }) {
             val art = (maxWidth * if (large) .27f else .46f).coerceAtMost(175.dp)
-            Image(painterResource(Res.drawable.between_city), null, Modifier.align(Alignment.BottomEnd).width(art)
+            if (plan.artwork.isNotBlank()) {
+                val scene = com.srisu.srisu.features.plans.presentation.dateScene(plan.artwork, plan.title)
+                Image(painterResource(scene.image), null, Modifier.align(Alignment.CenterEnd).width(art)
+                    .height(106.dp).clip(MaterialTheme.shapes.medium), contentScale = ContentScale.Crop)
+            } else Image(painterResource(Res.drawable.between_city), null, Modifier.align(Alignment.BottomEnd).width(art)
                 .height(106.dp), contentScale = ContentScale.Fit, alignment = Alignment.BottomEnd)
             Column(Modifier.padding(start = 17.dp, end = art).heightIn(min = 106.dp).padding(vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically)) {

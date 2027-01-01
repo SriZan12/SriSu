@@ -1,6 +1,11 @@
 @file:OptIn(kotlinx.coroutines.FlowPreview::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
 package com.srisu.srisu.features.chat.matrix.presentation
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.srisu.srisu.features.plans.data.PlanMember
+import com.srisu.srisu.features.plans.data.PlanHome
+import com.srisu.srisu.features.plans.presentation.Ticket
+import com.srisu.srisu.features.plans.presentation.PlanState
 import com.srisu.srisu.core.identity.partnerDisplayName
 
 import androidx.compose.material.icons.outlined.WbSunny
@@ -395,10 +400,25 @@ private fun ChatTimelineList(messages: List<MatrixChatMessage>, viewModel: Secur
                             Column {
                                 MessageBubble(display, item.message.mine, partner?.name ?: "Your partner", ui.accountId,
                                     item.joinsPrevious, cardContent = {
-                                        item.message.planReference?.let {
-                                            Column(Modifier.fillMaxWidth().clickable { inspect(display.id) }) {
-                                                DateTicket(item.message.body.removePrefix("An invitation for us: "), "An invitation for us")
-                                                Text("View date →", Modifier.padding(14.dp), style = MaterialTheme.typography.labelLarge)
+                                        item.message.planReference?.let { ref ->
+                                            val flow = remember(ref, ui.accountId, ui.roomId) {
+                                                viewModel.ticket(ref, ui.roomId, ui.accountId)
+                                            }
+                                            val current by flow.collectAsStateWithLifecycle(initialValue = null)
+                                            val date = current?.takeIf { it.id == ref.id && it.couple == ref.couple && it.roomId == ui.roomId }
+                                            Column(Modifier.fillMaxWidth().clickable { inspect(display.id) }.padding(8.dp)) {
+                                                if (date == null) {
+                                                    DateTicket(item.message.body.removePrefix("An invitation for us: "), "An invitation for us")
+                                                } else {
+                                                    val members = listOfNotNull(partner?.userId?.let { PlanMember(it, partner.name, partner.photoUrl) })
+                                                    val card = PlanState(account=ui.accountId, home=PlanHome(ref.couple,members))
+                                                    Ticket(date, card)
+                                                }
+                                                Text(when {
+                                                    date?.change != null -> "Review change →"
+                                                    date?.allows("accept",ui.accountId)==true -> "Respond to invitation →"
+                                                    else -> "View date →"
+                                                }, Modifier.padding(10.dp), style = MaterialTheme.typography.labelMedium)
                                             }
                                         }
                                         item.message.challengeReference?.let {

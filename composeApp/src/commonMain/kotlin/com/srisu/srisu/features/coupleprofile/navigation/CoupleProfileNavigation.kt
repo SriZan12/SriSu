@@ -59,7 +59,7 @@ fun NavGraphBuilder.coupleProfileGraph(controller: NavController) {
         }
         if (route.section in listOf(CoupleSection.PLANS, CoupleSection.PLAN, CoupleSection.NEW_PLAN)) {
             com.srisu.srisu.features.plans.presentation.PlanScreen(route.planId, nav::back,
-                { nav.open(ChatNav.CoupleConversation(origin = "plan")) }, { nav.open(com.srisu.srisu.features.moments.navigation.MomentComposerDestination(it)) }, initialCreate=route.section==CoupleSection.NEW_PLAN)
+                { nav.open(ChatNav.CoupleConversation(origin = "plan")) }, { nav.open(com.srisu.srisu.features.moments.navigation.MomentComposerDestination(it)) }, initialCreate=route.section==CoupleSection.NEW_PLAN, onConnect={nav.open(ChatNav.PartnerFlow)})
             return@coupleProfileDestination
         }
         CoupleProfileScreen(route.coupleId, onBack = nav::back, initialPage = route.section.name, planId = route.planId,

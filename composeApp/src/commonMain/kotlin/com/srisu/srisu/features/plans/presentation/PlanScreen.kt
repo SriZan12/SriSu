@@ -6,6 +6,11 @@ import com.srisu.srisu.theme.sriSuFilterChipColors
 
 import com.srisu.srisu.components.NavigationBackButton
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextDecoration
+import com.srisu.srisu.theme.PlanTicketStyle as Style
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -47,7 +52,7 @@ import kotlin.time.Instant
 import org.koin.compose.viewmodel.koinViewModel
 
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
-@Composable fun PlanScreen(id:Long?,onBack:()->Unit,onChat:()->Unit,onMoment:(Long)->Unit,vm:PlanViewModel=koinViewModel(),initialCreate:Boolean=false,initialInvitations:Boolean=false, initialIdea:String?=null, initialEdit:Boolean=false) {
+@Composable fun PlanScreen(id:Long?,onBack:()->Unit,onChat:()->Unit,onMoment:(Long)->Unit,vm:PlanViewModel=koinViewModel(),initialCreate:Boolean=false,initialInvitations:Boolean=false, initialIdea:String?=null, initialEdit:Boolean=false,onConnect:(()->Unit)?=null) {
     val state by vm.state.collectAsStateWithLifecycle()
     val reminders by vm.reminders.state.collectAsStateWithLifecycle()
     var creationOpened by rememberSaveable {mutableStateOf(false)}
@@ -57,17 +62,28 @@ import org.koin.compose.viewmodel.koinViewModel
     }}
     LaunchedEffect(id,initialInvitations) { vm.open(id,initialInvitations) };MomentLifecycle(vm::visible);ProtectConversation()
     var detailFromList by rememberSaveable { mutableStateOf(false) }
+    val openedInside = id==null && !initialCreate && initialIdea==null
+    LaunchedEffect(state.plan?.id) {
+        if(openedInside && state.plan!=null) detailFromList=true
+    }
     val back: () -> Unit = {
         if (detailFromList && !state.busy && state.pending == null) {
             vm.browse(); detailFromList = false
-        } else onBack()
+        } else if(state.plan==null && state.tab in listOf("ideas","calendar")) vm.browse("upcoming")
+        else onBack()
     }
-    BackHandler(enabled = detailFromList && !state.editing, onBack = back)
+    BackHandler(enabled = (detailFromList || state.tab in listOf("ideas","calendar")) && !state.editing, onBack = back)
+    val screens = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
+    if(state.editing && state.draft!=null) {
+        BackHandler { if (!state.busy) vm.closeEditor() }
+        PlanEditor(state,vm::edit,vm::save,vm::closeEditor,vm::discardDraft,vm::retry)
+    } else screens.SaveableStateProvider("agenda") {
     PlanContent(state,reminders,back,onChat,onMoment,vm::retry,
         { if (!state.busy && state.pending == null) { vm.browse(it); detailFromList = false } },
-        { if (!state.busy && state.pending == null) { detailFromList = true; vm.detail(it) } },vm::more,vm::editPlan,
-        vm::resumeDraft,vm::action,vm::reminder,vm::calendar,vm::place,vm::publishCard)
-    if(state.editing && state.draft!=null) PlanEditor(state,vm::edit,vm::save,vm::closeEditor,vm::discardDraft,vm::retry)
+        { if (!state.busy && state.pending == null) { detailFromList = true; vm.detail(it) } },vm::more,{vm.editPlan(it)},
+        vm::resumeDraft,vm::action,vm::reminder,vm::calendar,vm::place,vm::publishCard,
+        vm::selectDay,{vm.editPlan(day=it)},{vm.editPlan(repeat=it)},vm::updateIdea,vm::fromIdea,onConnect)
+    }
 }
 
 internal fun planTime(value:String):String = runCatching {
@@ -83,7 +99,9 @@ internal fun planStatus(plan:Plan):String=when(plan.state) {
 @Composable internal fun PlanContent(state:PlanState,reminders:ReminderState,onBack:()->Unit,onChat:()->Unit,
     onMoment:(Long)->Unit,onRetry:()->Unit,onBrowse:(String)->Unit,onOpen:(Long)->Unit,onMore:()->Unit,
     onEdit:(Boolean)->Unit,onResumeDraft:()->Unit,onAction:(String,JsonObject)->Unit,onReminder:(Int?)->Unit,
-    onCalendar:()->Unit,onPlace:()->Unit,onCard:()->Unit) {
+    onCalendar:()->Unit,onPlace:()->Unit,onCard:()->Unit,
+    selectDay:(LocalDate)->Unit={},createDay:(LocalDate)->Unit={},repeat:(Plan)->Unit={},
+    updateIdea:(String,DateIdea?)->Unit={_,_->},convert:(String)->Unit={},onConnect:(()->Unit)?=null) {
     val space=MaterialTheme.spacing;val colors=MaterialTheme.colorScheme;val plan=state.plan
     val focus=LocalFocusManager.current;val keyboard=LocalSoftwareKeyboardController.current
     fun finishTyping() {focus.clearFocus();keyboard?.hide()}
@@ -91,29 +109,78 @@ internal fun planStatus(plan:Plan):String=when(plan.state) {
     val invitationsScroll=rememberLazyListState()
     val pastScroll=rememberLazyListState()
     val detailScroll=rememberLazyListState()
+    val calendarScroll=rememberLazyListState()
+    val ideaScroll=rememberLazyListState()
     val scroll=if(plan!=null) detailScroll else when(state.tab) {
         "invitations" -> invitationsScroll
+        "calendar" -> calendarScroll
+        "ideas" -> ideaScroll
         "past" -> pastScroll
         else -> upcomingScroll
     }
     val snackbar=remember {SnackbarHostState()}
-    LaunchedEffect(state.notice,state.editing) {if(!state.editing) state.notice?.let {snackbar.showSnackbar(it,duration=SnackbarDuration.Long)}}
+    LaunchedEffect(state.notice,state.editing) {if(!state.editing && state.notice!="Invitation sent") state.notice?.let {snackbar.showSnackbar(it,duration=SnackbarDuration.Long)}}
     LaunchedEffect(plan?.id) { if(plan!=null) detailScroll.scrollToItem(0) }
     var cancel by remember(plan?.id) { mutableStateOf(false) }
     var remove by remember(plan?.id) { mutableStateOf<String?>(null) }
     var itemText by rememberSaveable(plan?.id) { mutableStateOf("") }
     var assigned by rememberSaveable(plan?.id) { mutableStateOf<Long?>(null) }
+    var adding by rememberSaveable(plan?.id) { mutableStateOf(false) }
     var acknowledgedItem by remember(plan?.id) {mutableStateOf(state.addedItemRequest)}
     LaunchedEffect(state.addedItemRequest) {
-        if(state.addedItemRequest!=acknowledgedItem) {itemText="";acknowledgedItem=state.addedItemRequest}
+        if(state.addedItemRequest!=acknowledgedItem) {itemText="";adding=false;assigned=null;acknowledgedItem=state.addedItemRequest}
     }
     fun act(action:String)=onAction(action,buildJsonObject {})
-    Scaffold(modifier=Modifier.imePadding(),containerColor=colors.background,snackbarHost={SnackbarHost(snackbar)},topBar={
-        TopAppBar(title={Text("Plans",style=MaterialTheme.typography.titleLarge)},navigationIcon={NavigationBackButton(onBack)},
-            actions={IconButton(onClick=onRetry,enabled=!state.busy) {Icon(Icons.Outlined.Refresh,"Refresh Plans")}},colors=TopAppBarDefaults.topAppBarColors(containerColor=colors.background))
+    var showSent by rememberSaveable(plan?.id) {mutableStateOf(state.notice=="Invitation sent")}
+    LaunchedEffect(state.notice,plan?.id) { if(state.notice=="Invitation sent") showSent=true }
+    var menu by remember(plan?.id) { mutableStateOf(false) }
+    var calendarCopy by remember(plan?.id) {mutableStateOf(false)}
+    var alarm by remember(plan?.id) { mutableStateOf(false) }
+    val selected=reminders.choices.firstOrNull {it.plan==plan?.id}?.minutes
+    val inCalendar=state.tab=="calendar"
+    val title=when {
+        plan==null -> if(state.tab=="ideas") "Shared ideas" else "Our plans"
+        plan.change!=null -> "Change request"
+        plan.ended -> planStatus(plan)
+        plan.response!="yes" -> "Invitation"
+        else -> "Our date"
+    }
+    val t=MaterialTheme.typography
+    Scaffold(modifier=Modifier.imePadding(),containerColor=colors.surface,snackbarHost={SnackbarHost(snackbar)},topBar={
+        CenterAlignedTopAppBar(title={Text(title,style=t.titleLarge)},navigationIcon={NavigationBackButton(onBack)},
+            actions={
+                if(plan==null) {
+                    if(state.tab!="ideas") IconButton({
+                        if(inCalendar) onBrowse("upcoming") else selectDay(state.selectedDay ?: today())
+                    },enabled=state.canAct && state.home?.couple!=null) {
+                        if(inCalendar) Icon(Icons.Outlined.List,"Show agenda")
+                        else Icon(Icons.Outlined.CalendarMonth,"Circle a day")
+                    }
+                } else Box {
+                    IconButton({menu=true}) {Icon(Icons.Outlined.MoreHoriz,"Plan options")}
+                    DropdownMenu(menu,{menu=false}) {
+                        DropdownMenuItem({Text("Plan something similar")},{menu=false;repeat(plan)},enabled=state.canAct)
+                        DropdownMenuItem({Text("All plans")},{menu=false;onBrowse("upcoming")})
+                        if(plan.allows("propose",state.account)) DropdownMenuItem({Text("Suggest a change")},{menu=false;onEdit(true)},enabled=state.canAct)
+                        if(plan.allows("cancel",state.account)) DropdownMenuItem({Text("Cancel plan",color=colors.error)},{menu=false;cancel=true},enabled=state.canAct)
+                        DropdownMenuItem({Text("Refresh")},{menu=false;onRetry()},enabled=!state.busy)
+                    }
+                }
+            },colors=TopAppBarDefaults.topAppBarColors(containerColor=colors.surface))
+    },bottomBar={
+        if(state.home?.couple!=null && state.pending==null && state.fresh) {
+            if(plan==null) PlanBar {
+                if(state.tab!="ideas") PlanPill("Ideas",{onBrowse("ideas")},Modifier.weight(1f),Icons.Outlined.AutoAwesome,false,state.canAct)
+                PlanPill("Plan a date",{
+                    val day=state.selectedDay
+                    if(inCalendar && day!=null && day>=today()) createDay(day) else onEdit(false)
+                },Modifier.weight(1.3f),Icons.Outlined.Add,enabled=state.canAct)
+            } else PlanActions(state,::act,{onEdit(true)},onChat,{calendarCopy=true},onMoment,{repeat(plan)},onCard)
+        }
     }) { padding ->
-        LazyColumn(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding),state=scroll,
-            contentPadding=PaddingValues(start=space.gutter,end=space.gutter,top=space.small,bottom=space.extraLarge),verticalArrangement=Arrangement.spacedBy(space.large)) {
+        Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding),contentAlignment=Alignment.TopCenter) {
+        LazyColumn(Modifier.widthIn(max=596.dp).fillMaxSize(),state=scroll,
+            contentPadding=PaddingValues(start=18.dp,end=18.dp,top=6.dp,bottom=24.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
             if(state.loading || state.busy) item("loading") {LinearProgressIndicator(Modifier.fillMaxWidth().semantics {contentDescription="Updating Plans"})}
             state.error?.let { item("error") {MomentError(it,onRetry)} }
             if(state.pending!=null) item("pending") {PlanSurface {
@@ -122,96 +189,58 @@ internal fun planStatus(plan:Plan):String=when(plan.state) {
                 SriSuButton("Check and retry",onRetry,enabled=!state.busy)
             } }
             if(!state.loading && state.home?.couple==null && state.error==null) item("unpaired") {
-                Text("Something to look forward to",style=MaterialTheme.typography.headlineMedium)
-                Text("Connect with your partner from Home to make a plan together.")
-            }
-            else if(plan==null) {
-                item("intro") {
-                    Text("Time for the two of you",style=MaterialTheme.typography.headlineMedium)
-                    Text("A small idea. A time that works for you both.",style=MaterialTheme.typography.bodyLarge,color=colors.onSurfaceVariant,modifier=Modifier.padding(top=space.small))
+                Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                    androidx.compose.foundation.Image(org.jetbrains.compose.resources.painterResource(DateScene.Walk.image),null,
+                        Modifier.fillMaxWidth().aspectRatio(360f/170).clip(Style.ticket))
+                    Text("Someone to plan with",style=t.headlineMedium)
+                    Text("Connect with your partner to share ideas and choose a date together.")
+                    if(onConnect!=null) PlanPill("Find partner",onConnect,Modifier.fillMaxWidth())
                 }
-                item("create") { SriSuButton("Plan something",{onEdit(false)},Modifier.fillMaxWidth(),enabled=state.canAct && state.home?.couple!=null) }
-                if(state.draft!=null) item("draft") {PlanSurface {
-                    Text("Your saved draft",style=MaterialTheme.typography.titleMedium)
-                    Text(state.draft.title.ifBlank {"An idea for you two"},style=MaterialTheme.typography.bodyMedium)
-                    TextButton(onClick=onResumeDraft,enabled=state.canAct) {Text("Continue draft")}
-                } }
-                item("tabs") {FlowRow(horizontalArrangement=Arrangement.spacedBy(space.small)) {
-                    listOf("upcoming" to "Upcoming","invitations" to if((state.home?.invitations ?: 0)>0) "Invitations (${state.home?.invitations})" else "Invitations","past" to "Past").forEach { (key,label) ->
-                        FilterChip(state.tab==key,{onBrowse(key)},enabled=!state.busy && state.pending==null,label={Text(label)}, colors = sriSuFilterChipColors())
-                    }
-                } }
-                if(state.page.items.isEmpty() && !state.loading && state.error==null) item("empty") {PlanSurface {
-                    Icon(Icons.Outlined.CalendarMonth,null,tint=colors.planner)
-                    Text(when(state.tab) {"invitations"->"No invitations waiting";"past"->"Your shared days will live here";else->"Your next plan starts with an idea"},style=MaterialTheme.typography.titleMedium)
-                    Text(when(state.tab) {"invitations"->"Suggestions and changes appear here until you respond.";"past"->"Completed, cancelled, and past plans stay clearly labelled.";else->"A walk, a meal, a call. Choose something you would enjoy together."},style=MaterialTheme.typography.bodyMedium,color=colors.onSurfaceVariant)
-                } }
-                items(state.page.items,key={it.id}) {p->PlanSummary(p,{onOpen(p.id)})}
-                if(state.page.next!=null) item("more") {TextButton(onClick=onMore,enabled=!state.busy) {Text("More plans")}}
-            } else {
-                item("agenda") {TextButton(onClick={onBrowse(state.tab)},enabled=!state.busy && state.pending==null) {Text("All plans")}}
-                item("heading") {Column(verticalArrangement=Arrangement.spacedBy(space.medium)) {
-                    Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(space.medium)) {
-                        PlanDateTile(plan.startsAt)
-                        Column(Modifier.weight(1f)) {Text(plan.title,style=MaterialTheme.typography.headlineSmall);Text("Suggested by ${state.home?.members?.firstOrNull {it.id==plan.creator}?.let {partnerDisplayName(it.id,it.name,state.home?.couple)} ?: "your partner"}",style=MaterialTheme.typography.bodySmall,color=colors.onSurfaceVariant)}
-                    }
-                    Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(space.small)) {
-                        state.home?.members.orEmpty().forEach { member->PartnerAvatar(ChatPartnerIdentity(partnerDisplayName(member.id,member.name,state.home?.couple),member.photo,member.id),size=space.extraLarge,initialsStyle=MaterialTheme.typography.labelMedium) }
-                        Text(planStatus(plan),style=MaterialTheme.typography.labelMedium,color=if(plan.response=="yes" && !plan.ended) colors.success else colors.onSurfaceVariant)
-                    }
-                } }
-                item("details") {PlanSurface {
-                    PlanDetailRow(Icons.Outlined.CalendarMonth,planTime(plan.startsAt),"Shown in ${TimeZone.currentSystemDefault().id}")
-                    if(plan.timeZone.isNotBlank() && plan.timeZone!=TimeZone.currentSystemDefault().id) Text("Plan time zone: ${plan.timeZone}",style=MaterialTheme.typography.bodySmall,color=colors.onSurfaceVariant)
-                    if(plan.place.isNotBlank()) {
-                        PlanDetailRow(Icons.Outlined.Place,plan.place,null)
-                        TextButton(onClick=onPlace) {Text(if(plan.place.startsWith("https://")) "Open link" else "Open in Maps")}
-                    }
-                } }
-                if(plan.responseNote.isNotBlank()) item("earlier-reply") {PlanSurface {
-                    Text("Earlier reply",style=MaterialTheme.typography.titleMedium)
-                    Text(plan.responseNote,style=MaterialTheme.typography.bodyLarge)
-                } }
-                plan.change?.let {change->item("change") {PlanSurface {
-                    Text("${state.home?.members?.firstOrNull {it.id==change.author}?.let {partnerDisplayName(it.id,it.name,state.home?.couple)} ?: "Your partner"} suggested a change",style=MaterialTheme.typography.titleMedium)
-                    Text(change.title,style=MaterialTheme.typography.bodyLarge)
-                    Text(planTime(change.startsAt),style=MaterialTheme.typography.bodyMedium)
-                    if(change.place.isNotBlank()) Text(change.place,style=MaterialTheme.typography.bodyMedium)
-                    Text(if(plan.response=="yes") "Your agreed details above stay in place until you both agree." else "Waiting for the other partner to respond.",style=MaterialTheme.typography.bodySmall,color=colors.onSurfaceVariant)
-                } } }
-                item("actions") {Column(verticalArrangement=Arrangement.spacedBy(space.small)) {
-                    if(plan.allows("accept",state.account)) SriSuButton(if(plan.change==null) "Yes, let’s go" else "Accept these details",{act("accept")},Modifier.fillMaxWidth(),enabled=state.canAct)
-                    if(plan.allows("propose",state.account)) SriSuButton(if(plan.change!=null) "Edit my suggestion" else "Another time or place",{onEdit(true)},Modifier.fillMaxWidth(),enabled=state.canAct,variant=SriSuButtonVariant.Outline)
-                    if(plan.allows("decline",state.account)) TextButton(onClick={act("decline")},enabled=state.canAct) {Text(if(plan.change!=null && plan.response=="yes") "Keep our agreed details" else "Can’t this time")}
-                    if(plan.allows("withdraw_change",state.account)) TextButton(onClick={act("withdraw_change")},enabled=state.canAct) {Text("Withdraw my change")}
-                    if(plan.allows("complete",state.account)) SriSuButton("We did this",{act("complete")},Modifier.fillMaxWidth(),enabled=state.canAct)
-                    if(plan.state=="completed") {
-                        Text("Marked done by ${state.home?.members?.firstOrNull {it.id==plan.completedBy}?.let {partnerDisplayName(it.id,it.name,state.home?.couple)} ?: "one of you"}",style=MaterialTheme.typography.bodySmall,color=colors.onSurfaceVariant)
-                        SriSuButton("Share a Moment",{onMoment(plan.couple)},Modifier.fillMaxWidth())
-                        TextButton(onClick={act("undo_complete")},enabled=state.canAct) {Text("Undo completion")}
-                    }
-                } }
-                if(plan.response=="yes" && !plan.ended) {
-                    if(plan.instant>Clock.System.now()) item("reminder") {PlanSurface {
-                        Text("Remind me on this phone",style=MaterialTheme.typography.titleMedium)
-                        Text("Reminders update when SriSu syncs. Delivery depends on this phone’s notification and battery settings.",style=MaterialTheme.typography.bodySmall,color=colors.onSurfaceVariant)
-                        val selected=reminders.choices.firstOrNull {it.plan==plan.id}?.minutes
-                        FlowRow(horizontalArrangement=Arrangement.spacedBy(space.small)) {
-                            listOf(null to "Off",15 to "15 min",60 to "1 hour",1440 to "1 day").forEach {(minutes,label)->FilterChip(selected==minutes,{onReminder(minutes)},enabled=state.fresh,label={Text(label)}, colors = sriSuFilterChipColors())}
+            }
+            else if(plan==null && state.home?.couple!=null) {
+                agenda(state,onBrowse,onOpen,onMore,onResumeDraft,selectDay,createDay,updateIdea,convert)
+            } else if(plan!=null) {
+                item("ticket") { Ticket(plan,state,tag=plan.startsAt.localDateTime().date.shortDate()) }
+                if(plan.change!=null) item("compare") {CompareDates(plan,state)}
+                state.cardError?.let {item("cardError") {Text(it,color=colors.error)}}
+                if(plan.responseNote.isNotBlank()) item {Text(plan.responseNote)}
+                if(plan.timeZone.isNotBlank() && plan.timeZone!=TimeZone.currentSystemDefault().id) item {
+                    Text("Shown in ${TimeZone.currentSystemDefault().id} · Planned in ${plan.timeZone}",style=t.bodySmall,color=colors.onSurfaceVariant)
+                }
+                item("details") {
+                    Column {
+                        if(plan.place.isNotBlank()) {
+                            PlanLine(plan.place,if(plan.place.startsWith("https://")) "Open video link" else "Open in Maps",onPlace,icon=Icons.Outlined.Place)
+                            HorizontalDivider(color=colors.outlineVariant.copy(alpha=.5f))
                         }
-                        Text(when {reminders.permission=="denied"->"Notifications are disabled in this phone’s settings.";plan.id in reminders.scheduled->"Scheduled on this phone";selected!=null && plan.instant.toEpochMilliseconds()-selected*60_000L<=Clock.System.now().toEpochMilliseconds()->"The reminder time has passed.";selected!=null->"This phone hasn’t scheduled the reminder yet.";else->"Only you control your reminders."},style=MaterialTheme.typography.bodySmall,color=colors.onSurfaceVariant)
-                        reminders.error?.let {Text(it,style=MaterialTheme.typography.bodyMedium,color=colors.error)}
-                    } }
-                    item("checklist") {Column(verticalArrangement=Arrangement.spacedBy(space.small)) {
-                        Text("Bring & prepare",style=MaterialTheme.typography.titleLarge)
-                        Text("${plan.checklist.count {it.checked}} of ${plan.checklist.size} ready",style=MaterialTheme.typography.bodySmall,color=colors.onSurfaceVariant)
-                        plan.checklist.forEach {item->Surface(shape=MaterialTheme.shapes.medium,color=colors.surfaceContainer) {
-                            Row(Modifier.fillMaxWidth().padding(space.small),verticalAlignment=Alignment.CenterVertically) {
-                                Checkbox(item.checked,{checked->onAction("set_item",buildJsonObject {put("item_id",item.id);put("checked",checked)})},enabled=state.canAct,modifier=Modifier.semantics {contentDescription="${item.text}, ${if(item.checked) "ready" else "not ready"}"})
-                                Column(Modifier.weight(1f)) {Text(item.text,style=MaterialTheme.typography.bodyLarge);Text(state.home?.members?.firstOrNull {it.id==item.assignedTo}?.let {partnerDisplayName(it.id,it.name,state.home?.couple)} ?: "Either of you",style=MaterialTheme.typography.bodySmall,color=colors.onSurfaceVariant)}
-                                IconButton(onClick={remove=item.id},enabled=state.canAct) {Icon(Icons.Outlined.Close,"Remove ${item.text}")}
+                        if(plan.response=="yes" && !plan.ended && plan.instant>Clock.System.now()) {
+                            val label=reminderTimes.firstOrNull {it.first==selected}?.second ?: "Off"
+                            val hint=when {
+                                selected==null -> "Off · On this phone"
+                                reminders.permission=="denied" -> "Notifications are disabled"
+                                plan.id in reminders.scheduled -> "$label before · On this phone"
+                                plan.instant.toEpochMilliseconds()-selected*60_000L<=Clock.System.now().toEpochMilliseconds() -> "Reminder time passed"
+                                else -> "Not scheduled yet"
                             }
-                        } }
+                            PlanLine("Remind me",hint,{if(state.fresh)alarm=true},icon=Icons.Outlined.NotificationsNone)
+                            reminders.error?.let {Text(it,color=colors.error,style=t.bodySmall)}
+                        }
+                        if(plan.change!=null || plan.response!="yes" || plan.ended) {
+                            PlanLine("Talk about it","Open your chat with ${state.partnerLabel()}",onChat,icon=Icons.Outlined.ChatBubbleOutline)
+                        }
+                    }
+                }
+                if(plan.response=="yes" && !plan.ended) {
+                    item("bring") {
+                        Row(verticalAlignment=Alignment.CenterVertically) {
+                            Text("Bring along",Modifier.weight(1f),style=t.titleMedium)
+                            TextButton({adding=!adding},enabled=state.canAct && plan.checklist.size<30) {
+                                Text(if(adding)"Close" else "+  Add",color=Style.accent(colors))
+                            }
+                        }
+                        if(plan.checklist.isEmpty() && !adding) Text("Add something either of you can bring.",style=t.bodyMedium,color=colors.onSurfaceVariant)
+                    }
+                    if(adding) item("add") { Column {
                         OutlinedTextField(itemText,{if(it.length<=120)itemText=it},label={Text("Add something to bring")},modifier=Modifier.fillMaxWidth(),enabled=state.canAct,
                             keyboardOptions=KeyboardOptions(imeAction=ImeAction.Done),keyboardActions=KeyboardActions(onDone={finishTyping()}),maxLines=3)
                         FlowRow(horizontalArrangement=Arrangement.spacedBy(space.small)) {
@@ -220,25 +249,57 @@ internal fun planStatus(plan:Plan):String=when(plan.state) {
                         }
                         TextButton(onClick={finishTyping();onAction("add_item",buildJsonObject {put("text",itemText.trim());put("assigned_to",assigned)})},enabled=state.canAct && itemText.isNotBlank()) {Icon(Icons.Outlined.Add,null);Text("Add item")}
                     } }
-                }
-                if(plan.state=="completed" && plan.checklist.isNotEmpty()) item("finished-list") {PlanSurface {
-                    Text("What you prepared",style=MaterialTheme.typography.titleMedium)
-                    plan.checklist.forEach {Text("${if(it.checked) "Ready" else "Not checked"} · ${it.text}",style=MaterialTheme.typography.bodyMedium)}
-                } }
-                item("links") {Column(verticalArrangement=Arrangement.spacedBy(space.small)) {
-                    SriSuButton("Chat about this",onChat,Modifier.fillMaxWidth(),variant=SriSuButtonVariant.Outline)
-                    if(plan.response=="yes" && !plan.ended) TextButton(onClick=onCalendar,enabled=state.fresh) {Icon(Icons.Outlined.CalendarMonth,null);Spacer(Modifier.width(space.small));Text("Add a calendar copy")}
-                    if(plan.creator==state.account && !plan.ended && plan.response!="yes" && plan.cardEventId.isBlank()) {
-                        state.cardError?.let {Text(it,style=MaterialTheme.typography.bodySmall,color=colors.error)}
-                        TextButton(onClick=onCard,enabled=!state.cardBusy && state.fresh) {Text(if(state.cardBusy) "Sending invitation…" else "Send invitation to chat")}
+                    items(plan.checklist,key={it.id}) { item ->
+                        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                            IconToggleButton(item.checked,{value->onAction("set_item",buildJsonObject {put("item_id",item.id);put("checked",value)})},
+                                enabled=state.canAct,modifier=Modifier.semantics {contentDescription=item.text}) {
+                                Icon(if(item.checked)Icons.Outlined.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
+                                    null,tint=if(item.checked)Style.ready else colors.onSurfaceVariant)
+                            }
+                            Text(item.text,Modifier.weight(1f),style=t.bodyMedium,
+                                textDecoration=if(item.checked)TextDecoration.LineThrough else null)
+                            state.home?.members?.find {it.id==item.assignedTo}?.let {PlanFace(it,plan.couple)}
+                            IconButton({remove=item.id},enabled=state.canAct) {Icon(Icons.Outlined.Close,"Remove ${item.text}",Modifier.size(18.dp))}
+                        }
                     }
-                    if(plan.allows("cancel",state.account)) TextButton(onClick={cancel=true},enabled=state.canAct) {Text("Cancel this plan",color=colors.error)}
-                    state.notice?.let {Text(it,style=MaterialTheme.typography.bodySmall,color=colors.onSurfaceVariant)}
-                    Text("Private to your couple. Plan details are stored by SriSu; personal conversation stays in encrypted chat.",style=MaterialTheme.typography.bodySmall,color=colors.onSurfaceVariant)
-                } }
+                }
+                if(plan.state=="completed") item {
+                    Column {
+                        Text("Marked done by "+(if(plan.completedBy==state.account)"you" else state.partnerLabel()),style=t.titleMedium)
+                        plan.checklist.forEach {Text("${if(it.checked)"Ready" else "Not checked"} · ${it.text}")}
+                        Text("Your Moment starts blank. You choose what to share.",style=t.bodyMedium)
+                    }
+                }
+                item("actions") {Column(horizontalAlignment=Alignment.CenterHorizontally,modifier=Modifier.fillMaxWidth()) {
+                    if(plan.creator==state.account && !plan.ended && plan.response!="yes" && plan.cardEventId.isBlank())
+                        TextButton(onClick=onCard,enabled=!state.cardBusy && state.fresh) {Text(if(state.cardBusy)"Sending invitation…" else "Send invitation to chat")}
+                    if(plan.allows("decline",state.account) && plan.change==null)
+                        TextButton({act("decline")},enabled=state.canAct) {Text("Can’t this time")}
+                    if(plan.allows("propose",state.account) && (plan.response=="yes" || plan.change!=null))
+                        TextButton({onEdit(true)},enabled=state.canAct) {Text(if(plan.change==null)"Change time or place" else "Edit my suggestion",color=Style.accent(colors))}
+                    if(plan.allows("cancel",state.account)) TextButton({cancel=true},enabled=state.canAct) {Text("Cancel plan",color=colors.error)}
+                }}
+            }
+        }
+        }
+    }
+    if(showSent && plan!=null && plan.state=="invited" && state.cardError==null) {
+        ModalBottomSheet(onDismissRequest={showSent=false}) {
+            Column(Modifier.fillMaxWidth().padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                Text("Invitation sent",style=t.titleLarge)
+                Text("${state.partnerLabel()} can respond in Plans or Chat.")
+                PlanPill("See it in Chat",{showSent=false;onChat()},Modifier.fillMaxWidth(),Icons.Outlined.ChatBubbleOutline,enabled=plan.cardEventId.isNotBlank())
+                PlanPill("View invitation",{showSent=false},Modifier.fillMaxWidth(),primary=false)
             }
         }
     }
+    if(calendarCopy && plan!=null && !plan.ended && plan.response=="yes")
+        AlertDialog(onDismissRequest={calendarCopy=false},title={Text("Add to calendar?")},
+            text={Text("Your calendar will open for review. A saved copy won’t follow later changes in SriSu.")},
+            confirmButton={TextButton({calendarCopy=false;onCalendar()},enabled=state.canAct){Text("Open calendar")}},
+            dismissButton={TextButton({calendarCopy=false}){Text("Cancel")}})
+    if(alarm && plan!=null && !plan.ended && plan.response=="yes")
+        ReminderSheet(plan,selected,reminders,onReminder){alarm=false}
     if(cancel) AlertDialog(onDismissRequest={cancel=false},title={Text("Cancel this plan?")},text={Text("Both of you will see it as cancelled. It stays in Past.")},confirmButton={TextButton(onClick={cancel=false;act("cancel")}) {Text("Cancel plan")}},dismissButton={TextButton(onClick={cancel=false}) {Text("Keep plan")}})
     remove?.let {id->AlertDialog(onDismissRequest={remove=null},title={Text("Remove this checklist item?")},confirmButton={TextButton(onClick={remove=null;onAction("remove_item",buildJsonObject {put("item_id",id)})}) {Text("Remove")}},dismissButton={TextButton(onClick={remove=null}) {Text("Keep")}})}
 }
@@ -270,65 +331,4 @@ internal fun planStatus(plan:Plan):String=when(plan.state) {
             Text(date?.dayOfWeek?.name?.take(3)?.lowercase()?.replaceFirstChar(Char::uppercase).orEmpty(),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
-}
-@Composable private fun PlanDetailRow(icon:androidx.compose.ui.graphics.vector.ImageVector,title:String,subtitle:String?) {
-    Row(horizontalArrangement=Arrangement.spacedBy(MaterialTheme.spacing.compact),verticalAlignment=Alignment.CenterVertically) {
-        Icon(icon,null,tint=MaterialTheme.colorScheme.onSurfaceVariant)
-        Column(Modifier.weight(1f)) {Text(title,style=MaterialTheme.typography.bodyLarge);subtitle?.let {Text(it,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}}
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class,ExperimentalLayoutApi::class)
-@Composable internal fun PlanEditor(state:PlanState,onEdit:(PlanDraft)->Unit,onSave:()->Unit,onClose:()->Unit,onDiscard:()->Unit,onRetry:()->Unit) {
-    val draft=state.draft ?: return;val space=MaterialTheme.spacing
-    val placeFocus=remember {FocusRequester()}
-    var datePicker by remember {mutableStateOf(false)};var timePicker by remember {mutableStateOf(false)}
-    var discard by remember {mutableStateOf(false)};var dateError by remember {mutableStateOf<String?>(null)}
-    val zone=runCatching {TimeZone.of(draft.timeZone)}.getOrDefault(TimeZone.currentSystemDefault())
-    val current=runCatching {Instant.parse(draft.startsAt).toLocalDateTime(zone)}.getOrNull() ?: Clock.System.now().toLocalDateTime(zone)
-    fun setDate(date:LocalDate,time:LocalTime) {
-        val local=LocalDateTime(date,time);val instant=local.toInstant(zone)
-        if(instant.toLocalDateTime(zone)!=local) {dateError="That local time does not exist because the clocks change. Choose another time.";return}
-        dateError=null;onEdit(draft.copy(startsAt=instant.toString()))
-    }
-    Dialog(onDismissRequest={if(!state.busy)onClose()},properties=DialogProperties(usePlatformDefaultWidth=false)) {
-        Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.surfaceContainerLow) {
-        val focus=LocalFocusManager.current;val keyboard=LocalSoftwareKeyboardController.current
-        fun finishTyping() {focus.clearFocus();keyboard?.hide()}
-        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).imePadding().padding(horizontal=space.gutter)) {
-            Row(verticalAlignment=Alignment.CenterVertically) {Text(if(draft.planId==null) "Plan something" else "Suggest new details",style=MaterialTheme.typography.headlineSmall,modifier=Modifier.weight(1f));IconButton(onClick=onClose,enabled=!state.busy) {Icon(Icons.Outlined.Close,"Save draft and close")}}
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top=space.medium,bottom=space.large),verticalArrangement=Arrangement.spacedBy(space.medium)) {
-            if(draft.planId==null) FlowRow(horizontalArrangement=Arrangement.spacedBy(space.small)) {
-                listOf("Dinner together","A little walk","Movie night","A video date").forEach {idea->SuggestionChip(onClick={onEdit(draft.copy(title=idea))},label={Text(idea)},enabled=state.canAct)}
-            }
-            DraftOutlinedTextField(draft.title,{onEdit(draft.copy(title=it))},maxLength=120,label={Text("What would you like to do?")},modifier=Modifier.fillMaxWidth(),enabled=!state.busy && state.pending==null,
-                keyboardOptions=KeyboardOptions(imeAction=ImeAction.Next),keyboardActions=KeyboardActions(onNext={placeFocus.requestFocus()}),maxLines=3)
-            OutlinedButton(onClick={finishTyping();datePicker=true},modifier=Modifier.fillMaxWidth(),enabled=state.canAct) {Icon(Icons.Outlined.CalendarMonth,null);Spacer(Modifier.width(space.small));Text(if(draft.startsAt.isBlank()) "Choose a date" else current.date.toString())}
-            OutlinedButton(onClick={finishTyping();timePicker=true},modifier=Modifier.fillMaxWidth(),enabled=state.canAct) {Icon(Icons.Outlined.Schedule,null);Spacer(Modifier.width(space.small));Text(if(draft.startsAt.isBlank()) "Choose a time" else "${current.hour.toString().padStart(2,'0')}:${current.minute.toString().padStart(2,'0')}")}
-            Text("Time zone: ${zone.id}. Your partner sees their local time.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-            DraftOutlinedTextField(draft.place,{onEdit(draft.copy(place=it))},maxLength=240,label={Text("Place or https link (optional)")},modifier=Modifier.fillMaxWidth().focusRequester(placeFocus),enabled=!state.busy && state.pending==null,
-                keyboardOptions=KeyboardOptions(imeAction=ImeAction.Done),keyboardActions=KeyboardActions(onDone={finishTyping()}),maxLines=3)
-            state.notice?.let {Text(it,style=MaterialTheme.typography.bodyMedium)}
-            (dateError ?: state.error)?.let {MomentError(it,onRetry)}
-            if(state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-            if(state.pending!=null) SriSuButton("Check and retry",onRetry,Modifier.fillMaxWidth(),enabled=!state.busy)
-            else SriSuButton(if(draft.planId==null) "Invite ${state.partner?.let {partnerDisplayName(it.id,it.name,state.home?.couple)} ?: "your partner"}" else "Suggest these details",onSave,Modifier.fillMaxWidth(),enabled=state.canAct)
-            Text("Your draft stays on this phone until you send it. Both of you agree before a plan is confirmed.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-            TextButton(onClick={discard=true},enabled=!state.busy && state.pending==null) {Text("Discard draft")}
-            }
-        }
-        }
-    }
-    if(datePicker) {
-        val now=Clock.System.now().toLocalDateTime(zone).date
-        val picker=rememberDatePickerState(initialSelectedDateMillis=current.date.atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds(),selectableDates=object:SelectableDates {
-            override fun isSelectableDate(utcTimeMillis:Long)=utcTimeMillis>=now.atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds()
-        })
-        DatePickerDialog(onDismissRequest={datePicker=false},confirmButton={TextButton(onClick={picker.selectedDateMillis?.let {setDate(Instant.fromEpochMilliseconds(it).toLocalDateTime(TimeZone.UTC).date,LocalTime(current.hour,current.minute))};datePicker=false}) {Text("Choose date")}},dismissButton={TextButton(onClick={datePicker=false}) {Text("Cancel")}}) {DatePicker(picker)}
-    }
-    if(timePicker) {
-        val picker=rememberTimePickerState(initialHour=current.hour,initialMinute=current.minute)
-        AlertDialog(onDismissRequest={timePicker=false},title={Text("Choose a time")},text={TimeInput(picker)},confirmButton={TextButton(onClick={setDate(current.date,LocalTime(picker.hour,picker.minute));timePicker=false}) {Text("Choose time")}},dismissButton={TextButton(onClick={timePicker=false}) {Text("Cancel")}})
-    }
-    if(discard) AlertDialog(onDismissRequest={discard=false},title={Text("Discard this draft?")},text={Text("This only removes the draft on this phone. Saved plans stay unchanged.")},confirmButton={TextButton(onClick={discard=false;onDiscard()}) {Text("Discard")}},dismissButton={TextButton(onClick={discard=false}) {Text("Keep draft")}})
 }

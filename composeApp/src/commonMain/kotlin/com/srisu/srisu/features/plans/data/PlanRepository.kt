@@ -11,6 +11,7 @@ interface PlanSource {
     fun changed()
     suspend fun home(): NetworkAPIResult<PlanHome?>
     suspend fun list(mode: String, cursor: String? = null): NetworkAPIResult<PlanPage?>
+    suspend fun calendar(month: String, zone: String, cursor: String?): NetworkAPIResult<PlanPage?>
     suspend fun get(id: Long): NetworkAPIResult<Plan?>
     suspend fun submit(intent: PlanIntent): NetworkAPIResult<Plan?>
     suspend fun reminders(ids: List<Long>): NetworkAPIResult<PlanPage?>
@@ -23,6 +24,13 @@ class PlanRepository(private val client: HttpClient, private val environment: Ap
     private fun path(value: String) = environment.baseUrl + "api/social/plans/" + value
     override suspend fun home() = client.safeRequest<PlanHome> { url(path("home/")); parameter("time_zone", kotlinx.datetime.TimeZone.currentSystemDefault().id) }.result
     override suspend fun list(mode: String, cursor: String?) = client.safeRequest<PlanPage> { url(path("")); parameter("mode", mode); cursor?.let { parameter("cursor", it) } }.result
+    override suspend fun calendar(month: String, zone: String, cursor: String?) = client.safeRequest<PlanPage> {
+        url(path(""))
+        parameter("mode", "calendar")
+        parameter("month", month)
+        parameter("time_zone", zone)
+        cursor?.let { parameter("cursor", it) }
+    }.result
     override suspend fun get(id: Long) = client.safeRequest<Plan> { url(path("$id/")) }.result
     override suspend fun submit(intent: PlanIntent) = client.safeRequest<Plan> {
         url(path(intent.planId?.let { "$it/actions/" } ?: "")); method = HttpMethod.Post

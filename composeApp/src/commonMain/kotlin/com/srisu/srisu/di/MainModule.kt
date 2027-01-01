@@ -56,7 +56,7 @@ val mainModule = module {
     }
 
     viewModel {
-        SecureChatViewModel(repository = get(), partners = get(), storage = get(), sessions = get(), moments = get())
+        SecureChatViewModel(repository = get(), partners = get(), storage = get(), sessions = get(), moments = get(), plans = get())
     }
 
     viewModel { MatrixChatEntryViewModel(resolver = get(), sessions = get()) }

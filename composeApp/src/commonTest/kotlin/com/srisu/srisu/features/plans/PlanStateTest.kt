@@ -1,4 +1,5 @@
 package com.srisu.srisu.features.plans
+import kotlinx.serialization.json.jsonPrimitive
 import androidx.lifecycle.viewModelScope
 import com.srisu.srisu.core.config.ApiEnvironment
 import com.srisu.srisu.core.lifecycle.ApplicationLifetime
@@ -38,6 +39,28 @@ class PlanStateTest {
             return if(loseResponse) MomentFixtures.failed(null) else NetworkAPIResult.Success(idea)
         }
     }
+    @Test fun calendarIncludesBothDatesAndPreservesSelectionOnReturn()=runTest {
+        val p=PlanFixtures.agreed.copy(change=PlanFixtures.change.copy(startsAt="2099-10-30T15:00:00Z"))
+        val next=p.copy(id=99,change=null)
+        val source=object:FakePlans(){
+            override suspend fun calendar(month:String, zone:String, cursor:String?) =
+                NetworkAPIResult.Success<PlanPage?>(if(cursor==null)PlanPage(listOf(p),"more") else PlanPage(listOf(next)))
+        }
+        val vm=vm(source)
+        vm.open(null);runCurrent()
+        val day=p.startsAt.localDateTime().date
+        vm.selectDay(day);runCurrent()
+        val days=calendarDays(vm.state.value.page.items)
+        assertEquals(2,days[day]?.size)
+        assertTrue(days.getValue(p.change!!.startsAt.localDateTime().date).single().invite)
+        vm.detail(p.id);runCurrent();vm.browse();runCurrent()
+        assertEquals(day,vm.state.value.selectedDay)
+        vm.editPlan(day=day)
+        assertEquals(day,vm.state.value.draft!!.startsAt.localDateTime().date)
+        vm.edit(vm.state.value.draft!!.copy(artwork="coffee"));vm.save();runCurrent()
+        assertEquals("coffee",source.requests.single().values.getValue("artwork").jsonPrimitive.content)
+    }
+
     @Test fun returningFromDetailPreservesLoadedPagesDuringReconciliation()=runTest {
         val first=PlanFixtures.agreed
         val second=first.copy(id=8,title="A second shared plan")

@@ -1,5 +1,30 @@
 # Plans — implementation and design decisions
 
+## Tickets for two, Circle a day and Date studio
+
+Both checkouts use `dev-core-architecture`. The frontend base is `3443eee63c52b510b5161114e54659fab17b9287`
+and the backend base is `baa2b5933560b21a86f2ad8df94c5eda06e62940`. The approved Plans demo supersedes
+the original visual reference at Figma `185:781`. Its six illustrated scenes,
+matching tiles and month banner are bundled locally. Ticket edges, date stubs,
+warm selection colors and dark surfaces are derived from the demo.
+
+- Open Our plans from Home or the couple profile. Upcoming highlights the next
+  agreed ticket. Invites collects outstanding responses and Past supports a repeat
+  date. Ideas opens the shared idea flow. The calendar switches months and lets
+  either partner start an invitation for a selected day in their local time.
+  A pending proposal can mark a second day while the original agreement stays in place.
+- Swipe or use the arrows in Date studio to choose art. Presets respect custom
+  edits. Day, time and optional place stay editable. An invitation goes to the
+  other partner only after submission. An existing draft takes precedence.
+- The Chat ticket opens a response sheet with current authorized details before
+  a decision. Compare the original and proposed details before accepting a change.
+  Server events describe invites, decisions, withdrawals, cancellations and quiet
+  completion or reopening. Checklist edits and device reminder choices stay quiet.
+- Deploy the backend with `social.0028_plan_artwork` before the app. See
+  `../SriSu-backend/docs/plans.md` for the calendar query and compatibility.
+
+## Earlier implementation notes
+
 November 2026 navigation follow-up: Back from a list-opened detail restores its
 agenda and reading position, retaining loaded pages while reconciling changes.
 Direct entries return to their originating screen. Opening chat retains Plan
@@ -11,7 +36,7 @@ Frontend `SriZan12/SriSu`, `dev-core-architecture`, base
 `93fff640dd180614e78d9185355fbb287b2dc43a`.
 Backend `SrizanKhadka/SriSu`, `codex/couple-chat-rebuild`, base
 `04f5652fd843daf1dc653f08a19c10f149b219fb`.
-Integration branches remain frontend `dev-new-theme`, backend `dev`.
+Those branch references describe the original implementation.
 
 ## Reference and visual decisions
 
@@ -85,12 +110,12 @@ Personal opt-in reminders are per account/origin/device: off, 15 minutes, 1 hour
 server snapshot prunes cancelled, elapsed and inaccessible plans; accepted changes
 reschedule them. Pending changes keep the last agreed reminder. Normal sync keeps
 unchanged alarms and already delivered notifications; cancellation/logout clears them.
-Notification title/body are generic and contain no plan title or location.
+Personal reminder previews can include the plan title, time and place subject to device preview settings.
 
 The app reconciles on foreground and while active. **It cannot learn a partner's
-changes while terminated/offline.** A previously scheduled generic reminder can
+changes while terminated/offline.** A previously scheduled reminder can
 therefore still arrive; tapping always retrieves current authorized state. This
-release does not add server push or promise exact Android delivery.
+device scheduling is separate from partner updates. Android delivery can be delayed.
 Android uses inexact AlarmManager alarms, notification channel permission and
 reboot restoration; no exact-alarm privilege. iOS uses local notifications.
 Max 32 selected reminders per device. Past reminder times are labelled honestly.

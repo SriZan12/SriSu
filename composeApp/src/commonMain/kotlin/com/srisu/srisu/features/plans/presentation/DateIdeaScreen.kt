@@ -1,6 +1,10 @@
 package com.srisu.srisu.features.plans.presentation
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.Image
+import androidx.compose.ui.draw.clip
+import com.srisu.srisu.components.NavigationBackButton
+import org.jetbrains.compose.resources.painterResource
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -54,13 +58,17 @@ class DateIdeaViewModel(private val source: DateIdeaSource, private val sessions
     MomentLifecycle(vm::active)
     Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(MaterialTheme.spacing.gutter),
         verticalArrangement=Arrangement.spacedBy(MaterialTheme.spacing.medium)) {
-        TextButton(onClick=onBack) { Text("Back") }
-        Text("A shared idea",style=MaterialTheme.typography.headlineSmall)
+        Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
+            NavigationBackButton(onBack)
+            Text("A shared idea",style=MaterialTheme.typography.titleLarge)
+        }
         if(state.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
         if(state.unavailable) Text("This idea is no longer available.")
         state.error?.let { Text(it,color=MaterialTheme.colorScheme.error) }
-        TextButton(onClick=vm::refresh,enabled=!state.loading) { Text("Refresh") }
+        if(state.error!=null) TextButton(onClick=vm::refresh,enabled=!state.loading) { Text("Refresh") }
         state.idea?.let { idea ->
+            Image(painterResource(dateScene(idea.preset,idea.title).image),null,
+                Modifier.fillMaxWidth().aspectRatio(360f/170).clip(MaterialTheme.shapes.large))
             Text(idea.title,style=MaterialTheme.typography.titleLarge)
             Text(if(idea.interestedBy.size==2) "You’re both interested. Choose a time when you’re ready." else "One of you has suggested this. Open your shared space to respond.")
             Text("This is an idea, not a booking or an agreed Plan.")

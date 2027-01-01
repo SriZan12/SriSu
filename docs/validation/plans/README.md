@@ -1,4 +1,30 @@
-# Plans verification — 2026-10-24
+# Plans verification
+
+## Tickets for two, Circle a day and Date studio
+
+See the [feature notes and starting revisions](../../flows/plans.md). New checks
+used synthetic fixtures. They did not contact real partners or deploy either repo.
+
+- `python3 tools/workspace.py verify all` passed. Android unit and render suite
+  reported 850 cases, 8 skipped, no failures, including 43 Plans cases.
+  The isolated backend suite reported 558 cases, 51 skipped, no failures.
+  Both Plans and Home OpenAPI copies matched across repositories.
+- Android 15 emulator smoke checks covered the agenda, day selection, month
+  navigation, artwork swipes, preserving custom text and keyboard actions.
+  Android render tests also exercised small screens, larger text and dark mode.
+- iPhone 17 Pro simulator ran the agenda and studio with synthetic UI state.
+  The native keyboard test covered typing, Next, place entry and Done.
+  After the full-screen editor adjustment the keyboard test passed again.
+  The iOS Plans suite passed 21 state and 15 render checks. The opt-in live
+  harness returned early and is excluded from those totals.
+- Rebuilt the regular Android debug APK and iOS simulator framework without
+  smoke-test entry points. Native captures are local under
+  `build/reports/plans/native/`. Android render results are under
+  `composeApp/build/reports/plans/`.
+- This run excludes physical phones, live Matrix exchange, APNs/FCM delivery
+  and production data. The earlier evidence below predates the redesign.
+
+## Historical verification — 2026-10-24
 
 Implementation and QA evidence for both repositories. See
 [flow, source commits, Figma reference and rollout](../../flows/plans.md).

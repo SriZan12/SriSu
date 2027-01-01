@@ -58,6 +58,11 @@ class PlanRenderTest {
             view.draw(android.graphics.Canvas(bitmap));file.outputStream().use {bitmap.compress(Bitmap.CompressFormat.PNG,100,it)};bitmap.recycle()
         }
     }
+    @Test fun month()=render("month")
+    @Test fun smallCalendar()=render("month-small",fontScale=1.6f,small=true)
+    @Test fun ideas()=render("ideas")
+    @Test fun invites()=render("invites")
+    @Test fun studio()=render("studio")
     @Test fun agenda()=render("agenda")
     @Test fun invitation()=render("invited")
     @Test fun agreed()=render("agreed")
@@ -95,8 +100,7 @@ class PlanRenderTest {
                 PlanContent(PlanFixtures.base.copy(plan=PlanFixtures.plan),com.srisu.srisu.features.plans.data.ReminderState(),{},{},{},{},{},{},{},{},{},{action,_->chosen=action},{},{},{},{})
             }}
         }
-        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Yes, let’s go"))
-        compose.onNodeWithText("Yes, let’s go").assertIsDisplayed().performClick()
+        compose.onNodeWithText("I’m in").assertIsDisplayed().performClick()
         compose.runOnIdle {org.junit.Assert.assertEquals("accept",chosen)}
     }
     @Test fun partnerChecklistUpdateDoesNotClearTheTextBeingTyped() {
@@ -105,6 +109,8 @@ class PlanRenderTest {
             CompositionLocalProvider(androidx.compose.ui.platform.LocalInspectionMode provides true) {org.jetbrains.compose.resources.PreviewContextConfigurationEffect()}
             SriSuTheme {PlanContent(current.value,com.srisu.srisu.features.plans.data.ReminderState(),{},{},{},{},{},{},{},{},{},{_,_->},{},{},{},{})}
         }
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("+  Add"))
+        compose.onNodeWithText("+  Add").performClick()
         compose.onNode(hasScrollAction()).performScrollToNode(hasText("Add something to bring"))
         compose.onNodeWithText("Add something to bring").performTextInput("Keep my checklist draft")
         compose.runOnIdle {current.value=current.value.copy(plan=PlanFixtures.agreed.copy(checklist=PlanFixtures.agreed.checklist+com.srisu.srisu.features.plans.data.PlanItem("remote","Partner’s addition")))}
@@ -136,8 +142,8 @@ class PlanRenderTest {
                 SriSuTheme {PlanEditor(PlanFixtures.base.copy(editing=true,draft=draft.value),{draft.value=it},{},{closed=true},{},{})}
             }
         }
-        val title=compose.onNodeWithText("What would you like to do?")
-        val place=compose.onNodeWithText("Place or https link (optional)")
+        val title=compose.onNodeWithContentDescription("What shall we do?")
+        val place=compose.onNodeWithContentDescription("Where")
         title.performScrollTo().performClick().performImeAction()
         place.assertIsFocused().performTextInput("Keep this place")
         place.performImeAction();place.assertIsNotFocused()

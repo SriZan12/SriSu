@@ -16,7 +16,17 @@ internal object PlanFixtures {
 }
 @Composable internal fun PlanRenderFixture(name:String) {
     val p=PlanFixtures.plan;val base=PlanFixtures.base
+    if(name=="studio") {
+        PlanEditor(base.copy(editing=true,draft=PlanDraft(3,title="Movie night at home",timeZone="Asia/Kathmandu",
+            artwork="movie",startsAt="2099-10-24T14:15:00Z")),{},{},{},{},{})
+        return
+    }
     val state=when {
+        name.startsWith("month")->base.copy(tab="calendar",selectedDay=kotlinx.datetime.LocalDate(2099,10,24),
+            page=PlanPage(listOf(PlanFixtures.agreed,p.copy(id=9,startsAt="2099-10-21T12:00:00Z"))))
+        name=="ideas"->base.copy(tab="ideas",sharedIdeas=listOf(DateIdea("synthetic",3,2,"coffee",listOf(2),"open",1,"")))
+        name=="invites"->base.copy(tab="invitations",home=base.home?.copy(invitations=2),
+            page=PlanPage(listOf(p,p.copy(id=9,creator=1,title="An evening walk",artwork="walk"))))
         name.startsWith("invited")->base.copy(plan=p)
         name=="agreed"->base.copy(plan=PlanFixtures.agreed)
         name=="change"->base.copy(plan=PlanFixtures.agreed.copy(state="change_proposed",change=PlanFixtures.change))
@@ -43,6 +53,7 @@ internal open class FakePlans:PlanSource {
     val requests=mutableListOf<PlanIntent>()
     override suspend fun home()=NetworkAPIResult.Success<PlanHome?>(home)
     override suspend fun list(mode:String,cursor:String?)=NetworkAPIResult.Success<PlanPage?>(page)
+    override suspend fun calendar(month:String,zone:String,cursor:String?) = list("calendar",cursor)
     override suspend fun get(id:Long):NetworkAPIResult<Plan?> = if(networkGet || getFailure!=null) MomentFixtures.failed(getFailure) else NetworkAPIResult.Success(plan)
     override suspend fun submit(intent:PlanIntent):NetworkAPIResult<Plan?> {
         requests+=intent

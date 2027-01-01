@@ -115,15 +115,21 @@ internal fun ChatActivitySheet(
                         val date = state.plan?.takeIf { it.couple == plan.couple && it.id == plan.id &&
                             it.roomId == room && state.account == account }
                         if (ActivityReady(date != null, state.loading, state.error) { vm.refresh() } && date != null) {
-                            DateTicket(date.change?.title ?: date.title, planStatus(date), planTime(date.change?.startsAt ?: date.startsAt))
+                            Ticket(date,state)
+                            if (date.change != null) CompareDates(date,state)
                             val location = date.change?.place ?: date.place
                             if (location.isNotBlank()) Text(location)
                             if (state.pending != null) Text("Open Plans to finish your pending change.")
                             if (date.allows("accept", account)) {
-                                Button({ vm.action("accept") }, Modifier.fillMaxWidth(), enabled = state.canAct) { Text("I’m in") }
+                                Button({ vm.action("accept") }, Modifier.fillMaxWidth(), enabled = state.canAct) { Text(if(date.change==null) "I’m in" else "Accept change") }
                             }
                             if (date.allows("propose", account)) {
                                 OutlinedButton({ reschedule(date.id) }, Modifier.fillMaxWidth(), enabled = state.canAct) { Text("Another time") }
+                            }
+                            if (date.allows("decline", account)) {
+                                TextButton({vm.action("decline")}, Modifier.fillMaxWidth(), enabled=state.canAct) {
+                                    Text(if(date.change!=null && date.response=="yes") "Keep original" else "Can’t this time")
+                                }
                             }
                             Milestone(date.state == "agreed", GlowKind.YEAR)
                         }

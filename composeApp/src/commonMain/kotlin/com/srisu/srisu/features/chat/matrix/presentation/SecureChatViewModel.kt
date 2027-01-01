@@ -36,7 +36,20 @@ class SecureChatViewModel(
     private val storage: SessionStorage? = null,
     private val sessions: com.srisu.srisu.core.session.SessionCoordinator? = null,
     private val moments: MomentSource? = null,
+    private val plans: com.srisu.srisu.features.plans.data.PlanSource? = null,
 ) : ViewModel() {
+    /** Re-resolve only visible encrypted references. Never trust a title or an ID as proof of access. */
+    internal fun ticket(ref: com.srisu.srisu.features.plans.data.PlanReference, room: String?, account: Long?) =
+        flow<com.srisu.srisu.features.plans.data.Plan?> {
+            val api = plans ?: return@flow
+            val stamp = sessions?.stamp() ?: return@flow
+            if (room == null || account == null || account != stamp.accountId) return@flow
+            api.changes.collect {
+                val plan = (api.get(ref.id) as? NetworkAPIResult.Success)?.response
+                emit(plan?.takeIf { sessions.stamp() == stamp && it.id == ref.id && it.couple == ref.couple && it.roomId == room })
+            }
+        }
+
     val momentReferences = MomentReferenceResolver(moments, sessions, viewModelScope)
     private val pendingMoment = MutableStateFlow<MomentReference?>(null)
     val momentReply = pendingMoment.asStateFlow()

@@ -41,6 +41,10 @@ class PlanIosRenderTest {
         bytes.usePinned {NSData.create(bytes=it.addressOf(0),length=bytes.size.toULong()).writeToFile(path,true)}
         println("PLAN_RENDER $path")
     }
+    @Test fun month()=render("month")
+    @Test fun smallCalendar()=render("month-small",fontScale=1.6f,small=true)
+    @Test fun ideas()=render("ideas")
+    @Test fun invites()=render("invites")
     @Test fun agenda()=render("agenda")
     @Test fun invitation()=render("invited")
     @Test fun agreed()=render("agreed")
