@@ -56,17 +56,22 @@ class ConnectionChatPartnerSource(
 ) : ChatPartnerSource {
     override suspend fun partnerFor(roomId: String): ChatPartnerIdentity? {
         val requested = normalizeDjangoRoomIdOrNull(roomId) ?: return null
-        val connection = (repository.sendHaveCoupleConnectionRequested().result as? NetworkAPIResult.Success)
-            ?.response?.connection
-            ?.takeIf { it.connectionStatus == ACCEPTED }
-            ?: return null
+        val connection =
+            (repository.sendHaveCoupleConnectionRequested().result as? NetworkAPIResult.Success)
+                ?.response?.connection
+                ?.takeIf { it.connectionStatus == ACCEPTED }
+                ?: return null
         if (connection.chatRoomId?.let(::normalizeDjangoRoomIdOrNull) != requested) return null
         val partner = connection.partner ?: return null
         val name = listOfNotNull(partner.fullName, partner.firstName, partner.username)
             .map(String::trim)
             .firstOrNull(String::isNotEmpty)
             ?: return null
-        return ChatPartnerIdentity(name = name, photoUrl = partner.profilePhoto?.takeIf(String::isNotBlank), userId = partner.id)
+        return ChatPartnerIdentity(
+            name = name,
+            photoUrl = partner.profilePhoto?.takeIf(String::isNotBlank),
+            userId = partner.id
+        )
     }
 }
 
@@ -74,7 +79,8 @@ class MatrixChatEntryViewModel(
     private val resolver: CurrentCoupleRoomResolver,
     private val sessions: SessionCoordinator,
 ) : ViewModel() {
-    private val mutableState = MutableStateFlow<MatrixChatEntryState>(MatrixChatEntryState.Resolving)
+    private val mutableState =
+        MutableStateFlow<MatrixChatEntryState>(MatrixChatEntryState.Resolving)
     val state = mutableState.asStateFlow()
     private var resolveJob: Job? = null
     private var resolveGeneration = 0L
@@ -87,8 +93,8 @@ class MatrixChatEntryViewModel(
                 val previous = sessionStamp
                 sessionStamp = stamp
                 val restartSameAccount = previous.accountId != null &&
-                    previous.accountId == stamp.accountId &&
-                    (resolveJob?.isActive == true || mutableState.value is MatrixChatEntryState.Resolving)
+                        previous.accountId == stamp.accountId &&
+                        (resolveJob?.isActive == true || mutableState.value is MatrixChatEntryState.Resolving)
                 resolveGeneration += 1
                 resolveJob?.cancel()
                 resolveJob = null
@@ -138,6 +144,7 @@ class MatrixChatEntryViewModel(
                         ?.let(MatrixChatEntryState::Ready)
                         ?: MatrixChatEntryState.Unavailable("Connect with your partner to start a private conversation.")
                 }
+
                 is NetworkAPIResult.Error -> {
                     mutableState.value = if (result.failure.status in listOf(401, 403, 404)) {
                         MatrixChatEntryState.Unavailable(result.failure.message)

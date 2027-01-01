@@ -44,8 +44,10 @@ internal data class GlowPrefs(
         return when (val plain = spaces.replace(emoji.replace(words, " ").trim(), " ")) {
             "i love you", "i love u", "love you", "love u", "ily", "i love you too", "love you too",
             "i love you so much", "ma timilai maya garchu", "म तिमीलाई माया गर्छु" -> GlowKind.LOVE
+
             "i miss you", "miss you", "i miss u", "i miss you too", "miss you too",
             "i miss you so much", "timro yaad aayo" -> GlowKind.MISS
+
             "kiss me", "kisses", "mwah", "muaah" -> GlowKind.KISS
             "im proud of you", "i am proud of you", "so proud of you", "proud of you" -> GlowKind.PROUD
             "our song" -> GlowKind.SONG

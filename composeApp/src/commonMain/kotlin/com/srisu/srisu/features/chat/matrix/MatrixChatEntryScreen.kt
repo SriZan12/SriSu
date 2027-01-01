@@ -41,7 +41,8 @@ fun MatrixChatEntryScreen(
         (state as? MatrixChatEntryState.Ready)?.roomId?.let(onOpenRoom)
     }
     Box(
-        modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(androidx.compose.material3.MaterialTheme.spacing.gutter),
+        modifier = Modifier.fillMaxSize().safeDrawingPadding()
+            .padding(androidx.compose.material3.MaterialTheme.spacing.gutter),
         contentAlignment = Alignment.Center,
     ) {
         NavigationBackButton(onBack, Modifier.align(Alignment.TopStart))
@@ -52,14 +53,19 @@ fun MatrixChatEntryScreen(
             when (val current = state) {
                 MatrixChatEntryState.Resolving, is MatrixChatEntryState.Ready -> {
                     CircularProgressIndicator()
-                    Text(stringResource(Res.string.chat_secure_loading), textAlign = TextAlign.Center)
+                    Text(
+                        stringResource(Res.string.chat_secure_loading),
+                        textAlign = TextAlign.Center
+                    )
                 }
+
                 is MatrixChatEntryState.Unavailable -> ChatStatusState(
                     title = stringResource(Res.string.chat_secure_unavailable_title),
                     message = current.message,
                     vector = Icons.Filled.Lock,
                     action = { viewModel.resolve(force = true) },
                 )
+
                 is MatrixChatEntryState.Error -> ChatStatusState(
                     title = stringResource(Res.string.chat_secure_error_title),
                     message = current.message,

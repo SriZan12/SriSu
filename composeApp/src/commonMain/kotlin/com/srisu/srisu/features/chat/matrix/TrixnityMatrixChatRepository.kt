@@ -61,7 +61,6 @@ import io.ktor.http.Url
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
-import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -101,7 +100,7 @@ import kotlinx.serialization.json.contentOrNull
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
 
-@OptIn(ExperimentalTime::class, ExperimentalCoroutinesApi::class)
+@OptIn(ExperimentalCoroutinesApi::class)
 class TrixnityMatrixChatRepository(
     private val remote: MatrixSessionRemote,
     private val sessions: SessionCoordinator,

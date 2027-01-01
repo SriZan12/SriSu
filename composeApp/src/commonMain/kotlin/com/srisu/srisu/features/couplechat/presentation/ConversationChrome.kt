@@ -1,5 +1,3 @@
-@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
-
 package com.srisu.srisu.features.couplechat.presentation
 
 import androidx.compose.foundation.background

@@ -38,7 +38,10 @@ data class MatrixSessionDto(
     // Optional only for older servers: never substitute the connection ID.
     @SerialName("couple_id") val coupleId: Long? = null,
 ) {
-    fun validated(expectedAccountId: Long, allowInsecureHomeserver: Boolean = false): MatrixSessionDto {
+    fun validated(
+        expectedAccountId: Long,
+        allowInsecureHomeserver: Boolean = false
+    ): MatrixSessionDto {
         require(protocolId == MATRIX_PROTOCOL_ID) { "Unsupported secure-chat protocol." }
         require(loginType == MATRIX_JWT_LOGIN_TYPE) { "Unsupported Matrix login type." }
         require(!loginTokenOneTime) { "Unexpected one-time Matrix login contract." }
@@ -56,8 +59,10 @@ data class MatrixSessionDto(
         require(roomId.startsWith("!") && ':' in roomId && roomId.length <= 512) { "Invalid Matrix room." }
         roomAlias?.let { require(it.startsWith("#") && ':' in it && it.length <= 512) { "Invalid Matrix room alias." } }
         val homeserver = Url(homeserverUrl)
-        require(homeserver.protocol == URLProtocol.HTTPS ||
-            (allowInsecureHomeserver && homeserver.protocol == URLProtocol.HTTP))
+        require(
+            homeserver.protocol == URLProtocol.HTTPS ||
+                    (allowInsecureHomeserver && homeserver.protocol == URLProtocol.HTTP)
+        )
         require(homeserver.user == null && homeserver.password == null && homeserver.fragment.isEmpty())
         require(homeserver.encodedPath in setOf("", "/") && homeserver.parameters.isEmpty()) {
             "Homeserver must be an HTTPS origin."
@@ -79,21 +84,27 @@ internal fun validatedDjangoRoomId(roomId: String): String =
 
 interface MatrixSessionRemote {
     suspend fun create(roomId: String): NetworkAPIResult<MatrixSessionDto?>
-    suspend fun reserveCard(kind: String, resource: String): NetworkAPIResult<NotificationCardKey?> =
+    suspend fun reserveCard(
+        kind: String,
+        resource: String
+    ): NetworkAPIResult<NotificationCardKey?> =
         NetworkAPIResult.Error("Feature card notifications are unavailable.")
 }
 
-@Serializable data class NotificationCardKey(val key: String)
+@Serializable
+data class NotificationCardKey(val key: String)
 
 class MatrixSessionApiService(
     private val httpClient: HttpClient,
     private val environment: ApiEnvironment = httpClient.attributes[ApiEnvironmentKey],
 ) : MatrixSessionRemote {
-    override suspend fun reserveCard(kind: String, resource: String) = httpClient.safeRequest<NotificationCardKey> {
-        url(environment.baseUrl + "api/notifications/v1/cards/")
-        method = HttpMethod.Post
-        setBody(buildJsonObject { put("kind", kind); put("resource", resource) })
-    }.result
+    override suspend fun reserveCard(kind: String, resource: String) =
+        httpClient.safeRequest<NotificationCardKey> {
+            url(environment.baseUrl + "api/notifications/v1/cards/")
+            method = HttpMethod.Post
+            setBody(buildJsonObject { put("kind", kind); put("resource", resource) })
+        }.result
+
     override suspend fun create(roomId: String): NetworkAPIResult<MatrixSessionDto?> =
         httpClient.safeRequest<MatrixSessionDto> {
             url(environment.baseUrl + "api/chat/v2/rooms/${validatedDjangoRoomId(roomId)}/matrix/session/")
