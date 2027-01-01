@@ -2,6 +2,9 @@ package com.srisu.srisu.features.coupleprofile.navigation
 
 import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.runtime.Composable
+import com.srisu.srisu.navigation.CoupleAccess
+import com.srisu.srisu.navigation.CoupleAccessCoordinator
+import org.koin.compose.koinInject
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavController
@@ -55,6 +58,12 @@ fun NavGraphBuilder.coupleProfileGraph(controller: NavController) {
         val nav = AppNavigator(controller, entry)
         if ((route.coupleId != null && route.coupleId <= 0) || (route.planId != null && route.planId <= 0)) {
             com.srisu.srisu.navigation.NavigationUnavailable(nav::back)
+            return@coupleProfileDestination
+        }
+        val ownPage = route.section == CoupleSection.PROFILE && (route.coupleId == null ||
+            route.coupleId == (koinInject<CoupleAccessCoordinator>().state.value as? CoupleAccess.Ready)?.coupleId)
+        if (ownPage) {
+            com.srisu.srisu.features.coupleprofile.presentation.LivingProfileRoute(nav, startUs = true)
             return@coupleProfileDestination
         }
         if (route.section in listOf(CoupleSection.PLANS, CoupleSection.PLAN, CoupleSection.NEW_PLAN)) {

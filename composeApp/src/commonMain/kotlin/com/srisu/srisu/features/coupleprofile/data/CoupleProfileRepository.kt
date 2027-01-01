@@ -17,6 +17,10 @@ import kotlinx.serialization.json.*
  * the route's ViewModel; no disk cache or global profile singleton is introduced. */
 class CoupleProfileRepository(val client: HttpClient, val environment: ApiEnvironment, private val sessions: SessionCoordinator) {
     private fun path(id: Long?) = "api/social/profiles/${id ?: "me"}/"
+    internal suspend fun living(edit: JsonObject? = null) = client.safeRequest<LivingProfile> {
+        url(environment.baseUrl + "api/social/profiles/living/")
+        if (edit != null) { method = HttpMethod.Patch; setBody(edit) }
+    }.result
     suspend fun discovery(cursor: String? = null) = client.safeRequest<DiscoveryPage> {
         url(environment.baseUrl + "api/social/couple-feed/"); parameter("section","global"); parameter("page_size",20); cursor?.let { parameter("cursor",it) }
     }.result

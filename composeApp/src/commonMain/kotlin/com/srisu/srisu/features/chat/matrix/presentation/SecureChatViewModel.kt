@@ -223,6 +223,12 @@ class SecureChatViewModel(
         draftOffered = false
         offerDraftPreset(key)
     }
+    internal fun offerProfileDraft(text: String) {
+        if (draftOffered || routeDraft != null || text.isBlank()) return
+        routeDraft = text
+        if (savedScope != null) applyRouteDraft()
+    }
+
     fun offerDraftPreset(key: String?) {
         if (draftOffered || routeDraft != null) return
         routeDraft = when (key) {

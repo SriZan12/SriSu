@@ -52,13 +52,16 @@ import kotlin.time.Instant
 import org.koin.compose.viewmodel.koinViewModel
 
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
-@Composable fun PlanScreen(id:Long?,onBack:()->Unit,onChat:()->Unit,onMoment:(Long)->Unit,vm:PlanViewModel=koinViewModel(),initialCreate:Boolean=false,initialInvitations:Boolean=false, initialIdea:String?=null, initialEdit:Boolean=false,onConnect:(()->Unit)?=null) {
+@Composable fun PlanScreen(id:Long?,onBack:()->Unit,onChat:()->Unit,onMoment:(Long)->Unit,vm:PlanViewModel=koinViewModel(),initialCreate:Boolean=false,initialInvitations:Boolean=false, initialIdea:String?=null, initialEdit:Boolean=false,profileTitle: ((Long?,Long?) -> String?)?=null,onConnect:(()->Unit)?=null) {
     val state by vm.state.collectAsStateWithLifecycle()
     val reminders by vm.reminders.state.collectAsStateWithLifecycle()
     var creationOpened by rememberSaveable {mutableStateOf(false)}
     LaunchedEffect(state.canAct) {if((initialCreate || initialIdea!=null || initialEdit) && state.canAct && !creationOpened) {
         creationOpened=true
-        if(initialIdea!=null) vm.fromIdea(initialIdea) else vm.editPlan(change=initialEdit)
+        if(initialIdea!=null) vm.fromIdea(initialIdea) else {
+            val title = if(initialCreate && state.draft==null) profileTitle?.invoke(state.account,state.home?.couple) else null
+            vm.editPlan(change=initialEdit, suggestedTitle=title)
+        }
     }}
     LaunchedEffect(id,initialInvitations) { vm.open(id,initialInvitations) };MomentLifecycle(vm::visible);ProtectConversation()
     var detailFromList by rememberSaveable { mutableStateOf(false) }

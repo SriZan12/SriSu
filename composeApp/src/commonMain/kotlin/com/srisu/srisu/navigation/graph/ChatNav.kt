@@ -181,8 +181,10 @@ fun NavGraphBuilder.chatGraph(controller: NavController) {
             com.srisu.srisu.navigation.NavigationUnavailable(nav::back)
         } else {
             val vm = koinViewModel<SecureChatViewModel>()
+            val suggestion = if (route.origin == "living") com.srisu.srisu.features.coupleprofile.presentation.profileSuggestion(controller, entry) else null
             LaunchedEffect(roomId,route.momentId,route.momentCoupleId) {
                 vm.openRoom(roomId)
+                suggestion?.takeIf { it.room == roomId }?.let { vm.offerProfileDraft(it.text) }
                 vm.offerDraftPreset(route.draftPreset)
                 if(route.momentId!=null && route.momentCoupleId!=null && route.momentId>0 && route.momentCoupleId>0)
                     vm.openMomentReply(com.srisu.srisu.features.moments.data.MomentReference(route.momentId,route.momentCoupleId,publicShare=route.origin=="publicMoment"))

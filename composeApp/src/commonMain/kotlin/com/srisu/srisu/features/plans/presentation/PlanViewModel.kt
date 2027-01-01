@@ -163,7 +163,7 @@ class PlanViewModel(private val source: PlanSource, private val matrix: MatrixCh
         val page=source.list(state.value.tab,cursor).planValue();sessions.ensureCurrent(stamp)
         mutable.update { it.copy(page=page.copy(items=(it.page.items+page.items).distinctBy(Plan::id))) }
     }
-    fun editPlan(change:Boolean=false, day:LocalDate?=null, repeat:Plan?=null) {
+    fun editPlan(change:Boolean=false, day:LocalDate?=null, repeat:Plan?=null, suggestedTitle:String?=null) {
         val current=state.value
         if(!current.canAct) return
         val couple=current.home?.couple ?: return
@@ -178,7 +178,7 @@ class PlanViewModel(private val source: PlanSource, private val matrix: MatrixCh
         val scene = dateScene(repeat?.artwork.orEmpty(),repeat?.title.orEmpty())
         val date = day ?: Clock.System.now().toLocalDateTime(zone).date.plus(2, DateTimeUnit.DAY)
         val proposed = LocalDateTime(date, repeat?.instant?.toLocalDateTime(zone)?.time ?: scene.time).toInstant(zone)
-        storeDraft(existing ?: PlanDraft(couple,title=plan?.change?.title ?: plan?.title ?: repeat?.title ?: scene.title,
+        storeDraft(existing ?: PlanDraft(couple,title=plan?.change?.title ?: plan?.title ?: repeat?.title ?: suggestedTitle ?: scene.title,
             artwork=plan?.change?.artwork?.ifBlank { null } ?: plan?.artwork ?: scene.key,
             startsAt=plan?.change?.startsAt ?: plan?.startsAt ?: proposed.toString(),place=plan?.change?.place ?: plan?.place ?: repeat?.place.orEmpty(),
             timeZone=plan?.change?.timeZone ?: plan?.timeZone?.takeIf { it.isNotBlank() } ?: TimeZone.currentSystemDefault().id,planId=plan?.id,revision=plan?.revision))

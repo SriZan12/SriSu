@@ -44,7 +44,7 @@ fun NavGraphBuilder.profileGraph(controller: NavController) {
     composable<ProfileNav.NotificationSettings> { entry ->
         com.srisu.srisu.features.notifications.NotificationSettings { AppNavigator(controller,entry).back() }
     }
-    composable<ProfileNav.EditProfile> { entry -> ProfileEditorDestination(controller, entry) }
+    composable<ProfileNav.EditProfile> { entry -> com.srisu.srisu.features.coupleprofile.presentation.LivingProfileRoute(AppNavigator(controller,entry)) }
     composable<ProfileNav.EditProfileDetails> { entry ->
         ProfileEditorDestination(controller, entry, AppNavigator(controller, entry)::back)
     }

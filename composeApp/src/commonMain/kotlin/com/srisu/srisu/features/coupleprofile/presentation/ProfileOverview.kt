@@ -37,7 +37,7 @@ import srisu.composeapp.generated.resources.*
 /** Only already-authorized bytes reach the image loader; keep private disk/memory caches off. */
 @Composable internal fun ProtectedImage(
     bytes: ByteArray?, description: String?, modifier: Modifier,
-    alignment: Alignment = Alignment.Center, avatar: Boolean = false,
+    alignment: Alignment = Alignment.Center, avatar: Boolean = false, scale: ContentScale = ContentScale.Crop,
 ) {
     Box(modifier.background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
         // Remains behind both loading and failed images, without changing layout bounds.
@@ -48,7 +48,7 @@ import srisu.composeapp.generated.resources.*
             model = ImageRequest.Builder(LocalPlatformContext.current).data(bytes)
                 .size(if (avatar) 192 else 1024)
                 .memoryCachePolicy(CachePolicy.DISABLED).diskCachePolicy(CachePolicy.DISABLED).build(),
-            contentDescription = null, modifier = Modifier.matchParentSize(), contentScale = ContentScale.Crop, alignment = alignment,
+            contentDescription = null, modifier = Modifier.matchParentSize(), contentScale = scale, alignment = alignment,
         )
     }
 }
@@ -116,7 +116,7 @@ import srisu.composeapp.generated.resources.*
                 modifier = Modifier.fillMaxWidth(), variant = SriSuButtonVariant.Outline)
             if (!preview && !profile.canEdit && profile.canFave) followContent?.invoke(profile.id)
             state.faveError?.let { com.srisu.srisu.features.moments.presentation.MomentError(it,vm::retryFave) }
-            ProfileMetrics(profile, accentMotion, motionEnabled = state.page != ProfilePage.ANSWER)
+            if (!preview) ProfileMetrics(profile, accentMotion, motionEnabled = state.page != ProfilePage.ANSWER)
         }
         if (profile.story != null || profile.canEdit) ProfileSection(Res.string.cp_story,
             if (preview) null else if (profile.story.isNullOrEmpty() && profile.canEdit) Res.string.cp_write else Res.string.cp_read,

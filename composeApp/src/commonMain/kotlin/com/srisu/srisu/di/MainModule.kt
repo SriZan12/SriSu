@@ -27,6 +27,7 @@ val mainModule = module {
     viewModel { com.srisu.srisu.features.explore.presentation.PublicFollowViewModel(get(), get()) }
     viewModel { com.srisu.srisu.features.explore.presentation.DiscoverViewerViewModel(get(), get()) }
     viewModel { com.srisu.srisu.features.explore.presentation.ExploreViewModel(get(), get(), get(), get(), get()) }
+    viewModel { com.srisu.srisu.features.coupleprofile.presentation.LivingProfileViewModel(get(), get()) }
     viewModel { com.srisu.srisu.features.coupleprofile.presentation.CoupleProfileViewModel(get(), get(), get(), get(), get()) }
 
 

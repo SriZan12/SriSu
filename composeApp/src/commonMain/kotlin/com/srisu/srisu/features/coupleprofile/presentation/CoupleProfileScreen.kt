@@ -54,11 +54,21 @@ fun CoupleProfileScreen(coupleId: Long?, onBack: () -> Unit, vm: CoupleProfileVi
             .coerceAtLeast(0).toDp()
     }.minus(MaterialTheme.spacing.small * 2).coerceAtLeast(1.dp)
     DisposableEffect(coupleId, initialPage, planId) { vm.enter(coupleId, initialPage, planId); onDispose { vm.leave() } }
+    // An editor opened directly from Us returns there after save, discard or Back.
+    var visitedSection by remember(vm) { mutableStateOf(false) }
+    if (initialPage != null && initialPage !in listOf("PROFILE","DISCOVER") && state.profile?.canEdit == true) {
+        LaunchedEffect(state.page) {
+            if (state.page != ProfilePage.PROFILE) visitedSection = true
+            else if (visitedSection) onBack()
+        }
+        if (visitedSection && state.page == ProfilePage.PROFILE) return
+    }
     val back = { if (vm.back()) onBack() }
     val overviewScroll = rememberSaveable(vm.accountId, coupleId, saver = ScrollState.Saver) { ScrollState(0) }
     val accentMotion = rememberProfileAccentMotion(vm.accountId, state.profile?.id ?: coupleId)
     val editorScroll = key(state.page, vm.accountId, coupleId) { rememberScrollState() }
-    val overview = state.page in setOf(ProfilePage.PROFILE, ProfilePage.PREVIEW, ProfilePage.ANSWER)
+    // The shorter visitor projection must never clamp the owner’s saved scroll offset.
+    val overview = state.page in setOf(ProfilePage.PROFILE, ProfilePage.ANSWER)
     BackHandler(onBack = back)
     val visitor = state.profile?.takeIf { it.viewer == "visitor" && !it.canEdit && state.page == ProfilePage.PROFILE }
     if (visitor != null && onPrint != null) {
@@ -139,7 +149,11 @@ fun CoupleProfileScreen(coupleId: Long?, onBack: () -> Unit, vm: CoupleProfileVi
                 }
                 if (profile != null) when (state.page) {
                     ProfilePage.DISCOVER -> Unit
-                    ProfilePage.PREVIEW -> ProfileOverview(state, vm, accentMotion, preview = true, onPlans = onPlans)
+                    ProfilePage.PREVIEW -> CompositionLocalProvider(
+                        com.srisu.srisu.core.identity.LocalPartnerNames provides com.srisu.srisu.core.identity.PartnerNameSnapshot()
+                    ) {
+                        ProfileOverview(state.copy(profile = profile.forVisitorPreview()), vm, accentMotion, preview = true)
+                    }
                     ProfilePage.PROFILE, ProfilePage.ANSWER -> ProfileOverview(state, vm, accentMotion, onPlans = onPlans,
                         nicknameContent = if (state.page == ProfilePage.PROFILE) nicknameContent else null, onMoments = onMoments, followContent = followContent)
                     ProfilePage.STORY -> StoryRead(state, vm)

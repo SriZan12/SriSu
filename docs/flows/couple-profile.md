@@ -367,3 +367,38 @@ There is no supported user-facing block/report workflow in this scope. Existing
 bilateral block rows are honored, but that does not close the public-release gap.
 Do not advertise a complete public community or render successful Report/Block
 actions until real server handling and user access are implemented.
+
+## Me, You & Us
+
+Local change based on SriZan12/SriSu 180b7c9e and SrizanKhadka/SriSu 027d6fb.
+The approved Me, You & Us interactive study supersedes the earlier profile layouts
+(Figma LztysD1YvINX7RwZpnhhTt 1:4, 157:6888 and 103:30233). The new illustrations
+are exported from that study. Demo names, photos, answers and simulated picks are
+excluded from production. Native system insets, app navigation, existing account,
+cover, story, song and sharing editors, Chat and Date Studio take precedence over
+the prototype's simulated forms. Larger fonts reflow little things into two columns.
+
+* Profile tab → Me. Open portrait or Edit profile for the existing editor. About me
+  shows interests and the owner album. Add/remove photos in the existing editor.
+  Find Partner still respects the bio/interests opt-in. View as lists shared details.
+  Without a link, Me can hold private drafts. Us leads to the existing partner flow.
+* Partner tab → nickname, shared little things, reply to a note, leave or update a
+  letter. Receiving a letter makes Through their eyes available on Me. Hiding a
+  specific letter does not delete its author's copy.
+* Home → Our profile opens Us directly. Us → Our language supports arrows and swipe.
+  Add a phrase with its meaning, origin and illustration. Only its author can remove it.
+  Our next first allows one or two choices. Either partner can start another round
+  after resolution. Only matched choices are returned. A sealed round refreshes
+  periodically while the page is active and can also be checked manually.
+* Profile suggestions pass in memory to an editable Chat draft for the same room
+  or a new Plans draft for the same user and couple. Existing Plans drafts win.
+  There is no automated send, booking, push, or publication.
+* Explicit visitor IDs retain the existing public route. The owner preview uses
+  published sections only, excluding nicknames, private counts and all new content.
+  Existing disclosure controls do not grant access to the new personal features.
+
+Deploy social migration 0029 and the paired backend before releasing this client.
+The private GET/PATCH endpoint is `/api/social/profiles/living/`. Profile and
+album responses are not cached on disk by these views. New profile content is
+stored on the application server and does not inherit Matrix chat encryption.
+For grants, validation and expiry see the companion backend docs/couple-profile.md.
