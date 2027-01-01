@@ -154,7 +154,7 @@
       "backend_guide": "../SriSu-backend/docs/plans.md",
       "figma_node": "185:781",
       "migration": "social.0028_plan_artwork",
-      "status": "tickets-calendar-studio-local-synthetic-native-qa",
+      "status": "tickets-calendar-studio-android-live-partner-verified",
       "validation": "docs/validation/plans/README.md"
     },
     "explore": {

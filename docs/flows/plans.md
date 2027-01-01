@@ -14,12 +14,17 @@ warm selection colors and dark surfaces are derived from the demo.
   either partner start an invitation for a selected day in their local time.
   A pending proposal can mark a second day while the original agreement stays in place.
 - Swipe or use the arrows in Date studio to choose art. Presets respect custom
-  edits. Day, time and optional place stay editable. An invitation goes to the
+  edits. Quick dates are unique, so Friday shows Tomorrow once for Saturday.
+  Tab or Enter advances from title to place and dismisses the keyboard from
+  place. Day, time and optional place stay editable. An invitation goes to the
   other partner only after submission. An existing draft takes precedence.
 - The Chat ticket opens a response sheet with current authorized details before
   a decision. Compare the original and proposed details before accepting a change.
   Server events describe invites, decisions, withdrawals, cancellations and quiet
   completion or reopening. Checklist edits and device reminder choices stay quiet.
+  Current notification details are permission checked. An older event whose
+  plan details have been superseded opens the latest authorized ticket without
+  displaying the replacement date as part of the earlier event.
 - Deploy the backend with `social.0028_plan_artwork` before the app. See
   `../SriSu-backend/docs/plans.md` for the calendar query and compatibility.
 

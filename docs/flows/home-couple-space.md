@@ -23,7 +23,8 @@ All names, counts, photos, times and text come from the signed-in account.
    the viewer’s own. Previewing does not send an opened receipt. Reply uses the
    Moment reference and couple ID. A fresh empty slot opens the composer.
    Message shows the latest eligible local preview and opens its chat event.
-4. All plans opens the existing Plans & ideas sheet. The illustrated ticket
+4. All plans opens the agenda directly. Ideas remains available in the agenda
+   and through the idea shortcuts on Home. The illustrated ticket
    opens the real plan. Discuss uses its Matrix card event when available,
    otherwise offers a plan-related draft. The reminder bell is personal.
    Pending proposals retain explicit acceptance and editing controls.

@@ -28,18 +28,34 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.focus.*
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.input.key.*
 import com.srisu.srisu.components.*
 import kotlinx.coroutines.launch
 
+internal fun dateShortcuts(today: LocalDate): List<Pair<String, Int>> {
+    val saturday = (DayOfWeek.SATURDAY.isoDayNumber - today.dayOfWeek.isoDayNumber + 7) % 7
+    return listOf("Today" to 0, "Tomorrow" to 1, "Next Sat" to if (saturday == 0) 7 else saturday)
+        .distinctBy { it.second }
+}
+
 @Composable private fun StudioField(label:String, value:String, change:(String)->Unit, limit:Int,
-    enabled:Boolean, ime:ImeAction, actions:KeyboardActions, modifier:Modifier=Modifier, hint:String="") {
+    enabled:Boolean, ime:ImeAction, onAdvance:()->Unit, modifier:Modifier=Modifier, hint:String="") {
     val editor=rememberDraftEditor(value)
     val c=MaterialTheme.colorScheme
     Text(label,style=MaterialTheme.typography.labelLarge)
     BasicTextField(editor.value,{ if(it.text.length<=limit && editor.edit(it)) change(it.text) },
         modifier.fillMaxWidth().padding(top=5.dp).clip(Style.tile).background(c.surfaceContainer)
-            .heightIn(min=48.dp).semantics {contentDescription=label},
-        enabled=enabled,maxLines=3,keyboardOptions=KeyboardOptions(imeAction=ime),keyboardActions=actions,
+            .heightIn(min=48.dp).semantics {contentDescription=label}
+            .onPreviewKeyEvent { event ->
+                val advance = event.key == Key.Enter || event.key == Key.NumPadEnter ||
+                    (event.key == Key.Tab && !event.isShiftPressed)
+                if (enabled && advance && event.type == KeyEventType.KeyDown) {
+                    onAdvance()
+                    true
+                } else false
+            },
+        enabled=enabled,maxLines=3,keyboardOptions=KeyboardOptions(imeAction=ime),
+        keyboardActions=KeyboardActions(onNext={onAdvance()}, onDone={onAdvance()}),
         textStyle=MaterialTheme.typography.bodyLarge.copy(color=c.onSurface),
         cursorBrush=androidx.compose.ui.graphics.SolidColor(c.onSurface),
         decorationBox={field->Box(Modifier.padding(horizontal=14.dp,vertical=10.dp),contentAlignment=Alignment.CenterStart) {
@@ -120,7 +136,7 @@ import kotlinx.coroutines.launch
                         }
                     }
                     StudioField("What shall we do?",draft.title,{onEdit(draft.copy(title=it))},120,canEdit,ImeAction.Next,
-                        KeyboardActions(onNext={placeFocus.requestFocus()}))
+                        {placeFocus.requestFocus()})
                     Spacer(Modifier.height(10.dp))
                     @Composable fun control(label:String,value:String,icon:ImageVector,click:()->Unit,modifier:Modifier) {
                         Column(modifier) {
@@ -141,15 +157,14 @@ import kotlinx.coroutines.launch
                         control("Day",day,Icons.Outlined.CalendarMonth,{finishTyping();datePicker=true},size)
                         control("Time",time,Icons.Outlined.Schedule,{finishTyping();timePicker=true},size)
                     }
-                    val saturday=(6-now.dayOfWeek.isoDayNumber+7)%7
                     FlowRow(Modifier.padding(vertical=8.dp),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                        listOf("Today" to 0,"Tomorrow" to 1,"Next Sat" to if(saturday==0)7 else saturday).forEach { (title,offset) ->
+                        dateShortcuts(now.date).forEach { (title,offset) ->
                             val date=now.date.plus(offset,DateTimeUnit.DAY)
                             PlanPill(title,{setDate(date,current.time)},primary=draft.startsAt.isNotBlank() && date==current.date,enabled=canEdit)
                         }
                     }
                     StudioField("Where",draft.place,{onEdit(draft.copy(place=it))},240,canEdit,ImeAction.Done,
-                        KeyboardActions(onDone={finishTyping()}),Modifier.focusRequester(placeFocus),"Place or video link (optional)")
+                        {finishTyping()},Modifier.focusRequester(placeFocus),"Place or video link (optional)")
                     Spacer(Modifier.height(12.dp))
                     listOf(Icons.Outlined.Schedule to "${zone.id.substringAfterLast('/').replace('_',' ')} time. $partner sees their local time.",
                         Icons.Outlined.Lock to if(draft.planId==null)"Only you can see this draft." else "Details stay the same until you both agree.").forEach { (icon,label) ->

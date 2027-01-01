@@ -56,7 +56,13 @@ import org.koin.compose.koinInject
             item {SettingsSection("SHARED ACTIVITY",spaced=!sharedOnly)}
             item {SettingSwitch("Invitations & shared activity",prefs.activity,!state.busy && prefs.push) {repository.save(activity=it)}}
             if(NOTIFICATION_CATALOGUE in prefs.capabilities) {
-                item {SettingsNotice("These controls affect phone alerts. Activity stays in your notification centre. Requests and Plan invitations can sound; other updates arrive quietly.")}
+                item {
+                    SettingsNotice(when {
+                        !prefs.push -> "Push notifications are off. Your choices below are saved."
+                        !prefs.activity -> "Shared alerts are off. Turn on Invitations & shared activity to receive plan changes and other selected alerts."
+                        else -> "Choose which updates reach your phone. You can still see activity in your notification centre."
+                    })
+                }
                 notificationCategories.forEach { category -> item {
                     SettingSwitch(category.label,prefs.categories[category.key] ?: category.enabledByDefault,
                         !state.busy && prefs.push && prefs.activity) {repository.save(category=category.key to it)}

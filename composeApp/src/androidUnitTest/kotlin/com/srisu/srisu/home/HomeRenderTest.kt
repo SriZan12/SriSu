@@ -210,16 +210,17 @@ class HomeRenderTest {
         scroll("Question hasn’t refreshed. Open it to check the latest state.").assertIsDisplayed()
         compose.onNodeWithText("Answer to reveal").assertExists(); capture("stale-question")
     }
-    @Test fun plansAndIdeasHaveOneClearEntry() {
+    @Test fun allPlansOpensAgendaDirectly() {
         render("spark")
         compose.onNodeWithText("Shared ideas").assertDoesNotExist()
         scroll("All plans →").performClick()
-        compose.onNodeWithText("Plans & ideas").assertIsDisplayed()
-        compose.onNodeWithText("Open your agenda").performClick()
+        compose.onNodeWithText("Plans & ideas").assertDoesNotExist()
         assertEquals(listOf("plan:null"), events)
     }
     @Test fun partnerIdeaKeepsItsInterestAction() {
         render("partner-idea")
+        scroll("An idea for later").assertIsDisplayed()
+        compose.onNodeWithText("Nothing planned yet").assertDoesNotExist()
         scroll("Me too").performClick(); capture("partner-idea")
         assertEquals(listOf("interest:true:false"), events)
     }

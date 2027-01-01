@@ -3,6 +3,7 @@ package com.srisu.srisu.features.plans
 import android.graphics.Bitmap
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.assertIsDisplayed
@@ -131,6 +132,7 @@ class PlanRenderTest {
         compose.onNodeWithText("Choose time").assertExists()
     }
 
+    @OptIn(ExperimentalTestApi::class)
     @Test fun editorKeepsCloseReachableWithLargeTextAndSupportsNextAndDone() {
         RuntimeEnvironment.setQualifiers("w320dp-h480dp-xhdpi")
         val draft=androidx.compose.runtime.mutableStateOf(com.srisu.srisu.features.plans.data.PlanDraft(3,title="A walk",timeZone="Asia/Kathmandu"))
@@ -147,6 +149,10 @@ class PlanRenderTest {
         title.performScrollTo().performClick().performImeAction()
         place.assertIsFocused().performTextInput("Keep this place")
         place.performImeAction();place.assertIsNotFocused()
+        title.performScrollTo().performClick().performKeyInput { pressKey(Key.Tab) }
+        place.assertIsFocused().performKeyInput { pressKey(Key.Enter) }
+        place.assertIsNotFocused()
+        compose.runOnIdle { org.junit.Assert.assertEquals("A walk", draft.value.title) }
         compose.onNodeWithText("Discard draft").performScrollTo()
         compose.onNodeWithContentDescription("Save draft and close").assertIsDisplayed().performClick()
         compose.runOnIdle {org.junit.Assert.assertTrue(closed);org.junit.Assert.assertEquals("Keep this place",draft.value.place)}

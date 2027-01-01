@@ -182,7 +182,7 @@ internal fun HomeCoupleSpace(
                                             SpaceSection(
                                                 "Coming up",
                                                 "All plans",
-                                                { ideaPicker = true }) {
+                                                { actions.onPlan(null) }) {
                                                 ComingUp(
                                                     c, load,
                                                     canPlan,
@@ -803,7 +803,7 @@ private fun IdeaPanel(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
-                if (mutual) "You both like this idea" else "Nothing planned yet",
+                if (mutual) "You both like this idea" else "An idea for later",
                 style = MaterialTheme.typography.titleMedium
             )
             Text(

@@ -1,5 +1,14 @@
 # Notifications and crash diagnostics V1
 
+## Plan alerts and activity preferences
+
+Plan alerts require device permission, an active installation, Push notifications,
+Invitations & shared activity and the Plan invitations & changes category. Turning
+off shared activity preserves category choices and the in-app inbox. The app
+explains this explicitly above the disabled category rows. The inbox can open
+a current authorized plan after its original push expires. The backend suppresses
+superseded details. See [Plans verification](../validation/plans/README.md).
+
 ## Partner nickname alerts — 25 November 2026
 
 Choosing or changing a partner nickname in the updated editor creates a `nickname.changed` update

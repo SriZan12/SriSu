@@ -1,5 +1,30 @@
 # Plans verification
 
+## Physical Android and partner verification
+
+The live run used the frontend at `802d9f7f` and the development backend
+reported at `2c4469d` on `dev-core-architecture`, with seeded partners.
+The reference is the approved Plans demo extending Figma `185:781`.
+
+- On a Samsung SM-A075F, opened the agenda, checked its dates against the
+  calendar, chose a day, swiped illustrations and submitted a test invitation.
+  The signed-in iPhone 17 Pro simulator partner received it on Home and in the
+  inbox. The inbox opened the right plan and acceptance updated the Samsung.
+- With shared activity off, Android received inbox updates and no tray alerts.
+  With it temporarily on, Android system events confirmed a proposal alert
+  and tap. The screen compared both dates. Accept change and Keep original
+  each reached the expected state and generated distinct partner inbox copy.
+- Cancelled only the synthetic test invitation. The Samsung received the
+  cancellation alert with the expected date and place. Tapping it opened
+  the cancelled ticket. Restored shared activity to its original off state.
+- After rebuilding the frontend, confirmed on the same device that All plans
+  opens the agenda in one tap. Tab moved focus to place and Enter dismissed
+  the keyboard. Friday offered tomorrow only once. Discarded the unsent QA
+  draft and verified the new explanation with shared activity switched off.
+- This run covered Android remote push and the shared in-app inbox. It did
+  not exercise Apple remote push. The following backend correction for stale
+  history is covered by isolated tests and requires updating the server.
+
 ## Tickets for two, Circle a day and Date studio
 
 See the [feature notes and starting revisions](../../flows/plans.md). New checks

@@ -17,6 +17,13 @@ import kotlin.time.Instant
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class PlanStateTest {
+    @Test fun studioShortcutsNeverSelectTwoChipsForTheSameDay() {
+        val friday = kotlinx.datetime.LocalDate(2027, 1, 1)
+        assertEquals(listOf(0, 1), dateShortcuts(friday).map { it.second })
+        assertEquals(7, dateShortcuts(kotlinx.datetime.LocalDate(2027, 1, 2)).last().second)
+        assertEquals(6, dateShortcuts(kotlinx.datetime.LocalDate(2027, 1, 3)).last().second)
+    }
+
     private val environment=ApiEnvironment("https://api.example.invalid/")
     private val lives=mutableListOf<ApplicationLifetime>()
     private val models=mutableListOf<PlanViewModel>()
